@@ -1,0 +1,1 @@
+* Fix: a very quick Pause then Resume (or Reset then Start) could leave the box drawing twice per frame for the rest of the session, using extra battery.

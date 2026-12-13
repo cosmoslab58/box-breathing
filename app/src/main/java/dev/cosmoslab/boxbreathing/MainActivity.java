@@ -192,9 +192,19 @@ public class MainActivity extends Activity {
         state = State.RUNNING;
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (prefs.background()) SessionService.start(this);
+        startLoops();
+        refreshButtons();
+    }
+
+    /**
+     * Starts the audio beat and the frame loop, first dropping any still-queued run of either, so a
+     * quick Pause then Resume, or Reset then Start, can never leave two loops running side by side.
+     */
+    private void startLoops() {
+        handler.removeCallbacks(beat);
+        box.removeCallbacks(frame); // also drops a pending postOnAnimation
         handler.post(beat);
         box.postOnAnimation(frame);
-        refreshButtons();
     }
 
     private void pause() {
@@ -211,8 +221,7 @@ public class MainActivity extends Activity {
         t0 += SystemClock.uptimeMillis() - pausedAt;
         state = State.RUNNING;
         if (prefs.background()) SessionService.start(this);
-        handler.post(beat);
-        box.postOnAnimation(frame);
+        startLoops();
         refreshButtons();
     }
 
