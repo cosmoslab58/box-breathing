@@ -9,6 +9,16 @@ if [ ! -f "$secrets/box-breathing.env" ]; then
   umask 077; echo "KEYSTORE_PASSWORD=$(openssl rand -hex 24)" > "$secrets/box-breathing.env"
 fi
 set -a; . "$secrets/box-breathing.env"; set +a
+# Release builds must be reproducible: F-Droid rebuilds the tagged commit and compares byte for byte,
+# and the APK records the commit it was built from (META-INF/version-control-info.textproto).
+# Build only a clean tree whose HEAD is the version's tag (issue #3: 1.0.8 was built before its commit).
+if [ -n "$(git -C "$here" status --porcelain)" ]; then
+  echo "build.sh: commit or stash your changes first; the APK must match the tagged commit" >&2; exit 1
+fi
+version=$(sed -n 's/.*versionName "\(.*\)".*/\1/p' "$here/app/build.gradle" | head -1)
+if [ "$(git -C "$here" rev-parse HEAD)" != "$(git -C "$here" rev-parse -q --verify "v$version^{commit}" || true)" ]; then
+  echo "build.sh: HEAD is not tag v$version; tag the release commit first (git tag -s v$version)" >&2; exit 1
+fi
 docker build -q -t box-breathing-build "$here" >/dev/null
 if [ ! -f "$secrets/box-breathing.jks" ]; then
   docker run --rm -u "$(id -u):$(id -g)" -v "$secrets:/keys" box-breathing-build \
