@@ -8,7 +8,7 @@ final class Prefs {
     static final String IN = "in", HOLD_IN = "hold_in", OUT = "out", HOLD_OUT = "hold_out";
     static final String[] PHASE_KEYS = {IN, HOLD_IN, OUT, HOLD_OUT};
     static final String[] PHASE_NAMES = {"Breathe in", "Hold", "Breathe out", "Hold"};
-    static final String[] SIDE_LABELS = {"IN", "HOLD", "OUT", "HOLD"};
+    static final String[] SIDE_LABELS = {"In", "Hold", "Out", "Hold"};
 
     static final String MINUTES = "minutes", LEAD = "lead", VOLUME = "volume";
     static final String COUNT = "count", SECOND = "second", CUE = "cue", VIBRATE = "vibrate";
@@ -31,8 +31,8 @@ final class Prefs {
     String str(String k) {
         return sp.getString(k, switch (k) {
             case COUNT -> "up";
-            case SECOND -> "tick";
-            case CUE -> "chime";
+            case SECOND -> "beep"; // shown as Knock
+            case CUE -> "off";
             default -> "";
         });
     }
@@ -89,11 +89,5 @@ final class Prefs {
     /** Volume as a perceptual 0..1 gain, so the slider's middle sounds like the middle. */
     float gain() {
         return (float) Math.pow(get(VOLUME) / 100.0, 1.6);
-    }
-
-    static String pattern(int[] p) {
-        StringBuilder b = new StringBuilder();
-        for (int i = 0; i < 4; i++) b.append(i == 0 ? "" : " · ").append(p[i]);
-        return b.toString();
     }
 }

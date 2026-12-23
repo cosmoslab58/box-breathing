@@ -14,6 +14,7 @@ import android.os.Bundle;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
@@ -58,12 +59,15 @@ public class SettingsActivity extends Activity {
 
         LinearLayout top = new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);
-        TextView back = text("‹", 34, BoxView.TEXT);
-        back.setPadding(0, 0, dp(16), dp(4));
+        ImageView back = new ImageView(this);
+        back.setImageResource(R.drawable.ic_back);
+        back.setScaleType(ImageView.ScaleType.CENTER);
         back.setContentDescription("Back");
         MainActivity.asButton(back);
         back.setOnClickListener(v -> finish());
-        top.addView(back);
+        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(dp(48), dp(48));
+        bl.leftMargin = -dp(12); // lines the arrow itself up with the text below
+        top.addView(back, bl);
         top.addView(text("Settings", 22, BoxView.TEXT));
         col.addView(top);
 
@@ -71,7 +75,7 @@ public class SettingsActivity extends Activity {
         LinearLayout presets = new LinearLayout(this);
         for (int i = 0; i < PRESETS.length; i++) {
             int[] p = PRESETS[i];
-            TextView chip = chip(PRESET_NAMES[i] + "\n" + Prefs.pattern(p).replace(" · ", "·"));
+            TextView chip = chip(PRESET_NAMES[i]);
             chip.setOnClickListener(v -> {
                 for (int k = 0; k < 4; k++) prefs.put(Prefs.PHASE_KEYS[k], p[k]);
                 refresh();
@@ -80,10 +84,11 @@ public class SettingsActivity extends Activity {
                 boolean on = java.util.Arrays.equals(prefs.phases(), p);
                 select(chip, on);
             });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(44), 1);
             if (i > 0) lp.leftMargin = dp(8);
             presets.addView(chip, lp);
         }
+        presets.setPadding(0, 0, 0, dp(12));
         col.addView(presets);
         IntFunction<String> secs = v -> v + " s";
         IntFunction<String> holdSecs = v -> v == 0 ? "Skip" : v + " s";
@@ -95,7 +100,7 @@ public class SettingsActivity extends Activity {
         heading(col, "Session");
         stepper(col, "Length", Prefs.MINUTES, 0, 60, v -> v == 0 ? "Open" : v + " min");
         stepper(col, "Get-ready countdown", Prefs.LEAD, 0, 10, v -> v == 0 ? "Off" : v + " s");
-        segmented(col, "Count", Prefs.COUNT, new String[]{"up", "down"}, new String[]{"1 → 4", "4 → 1"});
+        segmented(col, "Count", Prefs.COUNT, new String[]{"up", "down"}, new String[]{"Up", "Down"});
         Switch bg = new Switch(this);
         bg.setText("Keep running with the screen off");
         bg.setTextColor(BoxView.TEXT);
@@ -116,7 +121,7 @@ public class SettingsActivity extends Activity {
 
         heading(col, "Sound");
         segmented(col, "Every second", Prefs.SECOND,
-                new String[]{"tick", "beep", "voice", "off"}, new String[]{"Tick", "Beep", "Voice", "Off"});
+                new String[]{"tick", "beep", "voice", "off"}, new String[]{"Tick", "Knock", "Voice", "Off"});
         segmented(col, "Phase change", Prefs.CUE,
                 new String[]{"chime", "voice", "off"}, new String[]{"Chime", "Voice", "Off"});
         volume(col);
@@ -175,8 +180,7 @@ public class SettingsActivity extends Activity {
     }
 
     private void heading(LinearLayout col, String s) {
-        TextView h = text(s.toUpperCase(java.util.Locale.ROOT), 12, BoxView.ACCENT);
-        h.setLetterSpacing(0.12f);
+        TextView h = text(s, 15, BoxView.ACCENT);
         h.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         h.setPadding(0, dp(28), 0, dp(10));
         col.addView(h);
@@ -257,14 +261,21 @@ public class SettingsActivity extends Activity {
 
             @Override
             public void onStopTrackingTouch(SeekBar s) {
-                preview();
+                // with no tick or knock chosen, let the chime show how loud this is
+                if (!preview()) sounds.play(Sounds.CHIME_HOLD, prefs.gain());
             }
         });
         row.addView(bar, new LinearLayout.LayoutParams(0, -2, 1.6f));
     }
 
-    private void preview() {
-        sounds.play(prefs.str(Prefs.SECOND).equals("beep") ? Sounds.BEEP_ACCENT : Sounds.TICK_ACCENT, prefs.gain());
+    /** Plays the chosen every-second sound; false, and silent, when that is the voice or off. */
+    private boolean preview() {
+        switch (prefs.str(Prefs.SECOND)) {
+            case "tick" -> sounds.play(Sounds.TICK_ACCENT, prefs.gain());
+            case "beep" -> sounds.play(Sounds.KNOCK_ACCENT, prefs.gain());
+            default -> { return false; }
+        }
+        return true;
     }
 
     private TextView chip(String s) {

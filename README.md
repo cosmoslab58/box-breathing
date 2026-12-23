@@ -1,14 +1,15 @@
 # Box Breathing
 
-A lightweight Android timer for box breathing and its relatives. The whole app is about **50 KB**
+A lightweight Android timer for box breathing and its relatives. The whole app is about **60 KB**
 (other breathing apps are 50 to 75 MB), out of the box it asks only for vibration, and it has no ads,
 accounts or network access. It is plain Java with no dependencies, and every sound is generated in code.
 
 - **The box:** a dot travels the square one side per phase (up = in, top = hold, down = out,
   bottom = hold) and leaves a trail for the round; an inner square swells and shrinks with the breath.
-- **Audio timer:** a sound on every second (tick, beep, spoken count, or off), an accented first
-  second, and a phase-change cue (pitched chime, spoken "Breathe in / Hold / Breathe out", or off).
-  All sounds are synthesized at startup in `Sounds.java`. Optional vibration on each phase change.
+- **Audio timer:** a sound on every second (tick, wooden knock, spoken count, or off) and a
+  phase-change cue (singing bowl chime, spoken "Breathe in / Hold / Breathe out", or off, which
+  accents the first tick instead).
+  All sounds are synthesized in code by `Sounds.java`. Optional vibration on each phase change.
 - **Configurable:** each of the four phases (0 skips a hold), presets (Box 4·4·4·4, Long box 6·6·6·6,
   4-7-8, Coherent 5·5), session length in minutes (rounded up to whole rounds, or open-ended),
   get-ready countdown, count up or down, volume.

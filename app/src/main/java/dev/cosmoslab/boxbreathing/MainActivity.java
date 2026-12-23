@@ -21,9 +21,11 @@ import android.view.View;
 import android.view.WindowManager;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.Button;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import java.util.Arrays;
 import java.util.Locale;
 
 /**
@@ -45,13 +47,13 @@ public class MainActivity extends Activity {
     private Vibrator vibrator;
 
     private BoxView box;
-    private TextView pattern, stats, start, reset, settings;
+    private TextView stats, start, reset;
 
     private State state = State.IDLE;
     private int[] secs;
     private long[] durMs = new long[4];
     private long cycleMs, t0, pausedAt, lastKey = Long.MIN_VALUE;
-    private int rounds; // 0 = until stopped
+    private int minutes, rounds; // 0 = until stopped
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -64,7 +66,10 @@ public class MainActivity extends Activity {
         vibrator = getSystemService(Vibrator.class);
         tts = new TextToSpeech(this, status -> {
             if (status != TextToSpeech.SUCCESS) return;
-            tts.setLanguage(Locale.getDefault());
+            // the cues are English words, so a phone set to another language still needs an English voice
+            Locale local = Locale.getDefault();
+            boolean english = local.getLanguage().equals("en");
+            if (tts.setLanguage(english ? local : Locale.US) < TextToSpeech.LANG_AVAILABLE) tts.setLanguage(local);
             tts.setAudioAttributes(new AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_MEDIA)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
@@ -95,22 +100,18 @@ public class MainActivity extends Activity {
         LinearLayout top = new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);
         top.setPadding(dp(20), dp(12), dp(8), 0);
-        LinearLayout titles = new LinearLayout(this);
-        titles.setOrientation(LinearLayout.VERTICAL);
-        TextView name = text("Box Breathing", 22, BoxView.TEXT);
-        pattern = text("", 14, BoxView.MUTED);
-        titles.addView(name);
-        titles.addView(pattern);
-        top.addView(titles, new LinearLayout.LayoutParams(0, -2, 1));
-        settings = text("⚙", 26, BoxView.MUTED);
-        settings.setPadding(dp(14), dp(6), dp(14), dp(6));
+        top.addView(text("Box Breathing", 22, BoxView.TEXT), new LinearLayout.LayoutParams(0, -2, 1));
+        ImageView settings = new ImageView(this);
+        settings.setImageResource(R.drawable.ic_settings);
+        settings.setScaleType(ImageView.ScaleType.CENTER);
         settings.setContentDescription("Settings");
         asButton(settings);
         settings.setOnClickListener(v -> {
-            stop();
+            if (state == State.RUNNING) pause();
+            else if (state == State.DONE) stop();
             startActivity(new Intent(this, SettingsActivity.class));
         });
-        top.addView(settings);
+        top.addView(settings, new LinearLayout.LayoutParams(dp(48), dp(48)));
         root.addView(top);
 
         box = new BoxView(this);
@@ -138,7 +139,11 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (state == State.IDLE || state == State.DONE) loadConfig();
+        // not when DONE: a session that ended with the screen off should still say "Well done"
+        if (state == State.IDLE) loadConfig();
+        // back from Settings: a paused session carries on unless its pattern or length was changed
+        else if (state == State.PAUSED
+                && (!Arrays.equals(secs, prefs.phases()) || minutes != prefs.get(Prefs.MINUTES))) stop();
     }
 
     @Override
@@ -165,13 +170,12 @@ public class MainActivity extends Activity {
             durMs[i] = secs[i] * 1000L;
             cycleMs += durMs[i];
         }
-        int minutes = prefs.get(Prefs.MINUTES);
+        minutes = prefs.get(Prefs.MINUTES);
         rounds = minutes == 0 ? 0 : (int) Math.ceil(minutes * 60000.0 / cycleMs);
-        pattern.setText(Prefs.pattern(secs) + " seconds");
         box.setDurations(secs);
         state = State.IDLE;
         box.rest("Ready", "");
-        stats.setText(rounds == 0 ? "Until you stop" : rounds + " rounds · " + clock(rounds * cycleMs));
+        stats.setText(rounds == 0 ? "Until you stop" : rounds + " rounds, " + clock(rounds * cycleMs));
         refreshButtons();
     }
 
@@ -213,13 +217,15 @@ public class MainActivity extends Activity {
         handler.removeCallbacks(beat);
         tts.stop();
         SessionService.stop(this);
-        stats.setText("Paused · " + stats.getText());
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); // let a paused phone sleep
+        stats.setText("Paused. " + stats.getText());
         refreshButtons();
     }
 
     private void resume() {
         t0 += SystemClock.uptimeMillis() - pausedAt;
         state = State.RUNNING;
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (prefs.background()) SessionService.start(this);
         startLoops();
         refreshButtons();
@@ -238,11 +244,12 @@ public class MainActivity extends Activity {
         handler.removeCallbacks(beat);
         SessionService.stop(this);
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        sounds.play(Sounds.GONG, prefs.gain());
-        if (prefs.str(Prefs.CUE).equals("voice")) say("Well done");
-        buzz(300);
-        box.rest("Well done", "✓");
-        stats.setText(rounds + " rounds · " + clock(rounds * cycleMs));
+        // one or the other, never the voice on top of the gong
+        if (prefs.str(Prefs.CUE).equals("voice") && ttsReady) say("Well done");
+        else sounds.play(Sounds.GONG, prefs.gain());
+        if (prefs.vibrate()) buzz(300);
+        box.rest("Well done", "");
+        stats.setText(rounds + " rounds, " + clock(rounds * cycleMs));
         refreshButtons();
     }
 
@@ -322,8 +329,9 @@ public class MainActivity extends Activity {
                 int sec = (int) (s.phaseElapsed / 1000);
                 box.show(s.phase, (float) s.phaseElapsed / durMs[s.phase],
                         Prefs.PHASE_NAMES[s.phase], String.valueOf(shown(s.phase, sec)));
-                stats.setText((rounds == 0 ? "Round " + s.round : "Round " + s.round + " of " + rounds)
-                        + " · " + clock(s.elapsed) + (rounds == 0 ? "" : " / " + clock(rounds * cycleMs)));
+                stats.setText(rounds == 0 ? "Round " + s.round + ", " + clock(s.elapsed)
+                        : "Round " + s.round + " of " + rounds + ", "
+                        + clock(rounds * cycleMs - s.elapsed + 999) + " left");
             }
             box.postOnAnimation(this);
         }
@@ -349,11 +357,9 @@ public class MainActivity extends Activity {
         if (prefs.vibrate()) buzz(70);
         switch (prefs.str(Prefs.CUE)) {
             case "voice" -> say(Prefs.PHASE_NAMES[s.phase]);
-            case "chime" -> {
-                sounds.play(s.phase == 0 ? Sounds.CHIME_IN : s.phase == 2 ? Sounds.CHIME_OUT : Sounds.CHIME_HOLD,
-                        prefs.gain());
-                second(n, true);
-            }
+            // the chime marks this second by itself; a tick, knock or spoken number on top of it sounds rough
+            case "chime" -> sounds.play(s.phase == 0 ? Sounds.CHIME_IN
+                    : s.phase == 2 ? Sounds.CHIME_OUT : Sounds.CHIME_HOLD, prefs.gain());
             default -> second(n, true);
         }
     }
@@ -363,14 +369,14 @@ public class MainActivity extends Activity {
         float g = prefs.gain();
         switch (prefs.str(Prefs.SECOND)) {
             case "tick" -> sounds.play(accent ? Sounds.TICK_ACCENT : Sounds.TICK, g);
-            case "beep" -> sounds.play(accent ? Sounds.BEEP_ACCENT : Sounds.BEEP, g);
+            case "beep" -> sounds.play(accent ? Sounds.KNOCK_ACCENT : Sounds.KNOCK, g); // the name it was first saved under
             case "voice" -> say(String.valueOf(n));
             default -> { }
         }
     }
 
     private void say(String words) {
-        if (!ttsReady) return;
+        if (!ttsReady || prefs.gain() == 0) return;
         Bundle b = new Bundle();
         b.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, Math.max(0.05f, prefs.gain()));
         tts.speak(words, TextToSpeech.QUEUE_FLUSH, b, "box");

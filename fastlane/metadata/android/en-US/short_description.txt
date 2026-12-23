@@ -1,1 +1,1 @@
-Lightweight 50 KB box breathing timer that ticks the seconds out loud
+Lightweight 60 KB box breathing timer that ticks the seconds out loud

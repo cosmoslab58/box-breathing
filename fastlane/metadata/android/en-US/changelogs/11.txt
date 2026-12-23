@@ -1,0 +1,4 @@
+* New sounds: a soft wood knock, a singing bowl chime and a gentler ending. The knock is now the default, with the chime off; you can change both in Settings.
+* Cleaner screens, and the app stays upright.
+* Settings now pauses your session instead of ending it.
+* Fixes: the screen can sleep while paused, "Well done" stays after a screen-off session, and vibration off now means off.

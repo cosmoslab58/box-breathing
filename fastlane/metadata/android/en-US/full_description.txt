@@ -1,9 +1,9 @@
-<p>A lightweight, calm timer for box breathing and related patterns. The whole app is about 50 KB, smaller than a single photo, and out of the box the only permission it asks for is vibration. It runs well on any Android 10+ phone, old or new.</p>
+<p>A lightweight, calm timer for box breathing and related patterns. The whole app is about 60 KB, smaller than a single photo, and out of the box the only permission it asks for is vibration. It runs well on any Android 10+ phone, old or new.</p>
 <p><b>The box.</b> A dot travels the square, one side per phase: up while you breathe in, across the top while you hold, down while you breathe out, and along the bottom for the final hold. An inner square swells and shrinks with your breath, and a big counter shows the seconds.</p>
 <p><b>The audio timer.</b> Breathe with your eyes closed:</p>
 <ul>
-<li>a sound every second: tick, beep, spoken count, or off, with an accented first second of each phase</li>
-<li>a cue at each phase change: a pitched chime, a voice saying "Breathe in", "Hold", "Breathe out", or off</li>
+<li>a sound every second: tick, wooden knock, spoken count, or off</li>
+<li>a cue at each phase change: a soft pitched chime, a voice saying "Breathe in", "Hold", "Breathe out", or off</li>
 <li>optional vibration on each phase change, and a gong when the session ends</li>
 </ul>
 <p><b>Configurable.</b></p>

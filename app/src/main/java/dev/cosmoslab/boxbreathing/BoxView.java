@@ -20,7 +20,6 @@ final class BoxView extends View {
     private final Paint track = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint trail = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint dot = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint label = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint number = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -43,8 +42,6 @@ final class BoxView extends View {
         trail.setColor(ACCENT);
         trail.setStrokeCap(Paint.Cap.ROUND);
         dot.setColor(0xFFFFFFFF);
-        glow.setColor(ACCENT);
-        glow.setAlpha(80);
         fill.setColor(ACCENT);
         fill.setAlpha(36);
         label.setColor(TEXT);
@@ -55,8 +52,7 @@ final class BoxView extends View {
         number.setTextSize(sp(88));
         number.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
         side.setTextAlign(Paint.Align.CENTER);
-        side.setTextSize(sp(13));
-        side.setLetterSpacing(0.12f);
+        side.setTextSize(sp(15));
         side.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
     }
 
@@ -91,7 +87,7 @@ final class BoxView extends View {
         float[][] corner = {{l, b}, {l, t}, {r, t}, {r, b}};
 
         // inner square: the breath itself
-        float lo = 0.30f, hi = 0.86f, e = ease(fraction);
+        float lo = 0.42f, hi = 0.86f, e = ease(fraction);
         float scale = switch (phase) {
             case 0 -> lo + (hi - lo) * e;
             case 1 -> hi;
@@ -100,7 +96,7 @@ final class BoxView extends View {
         };
         float half = size * scale / 2;
         rect.set(cx - half, cy - half, cx + half, cy + half);
-        c.drawRoundRect(rect, dp(18), dp(18), fill);
+        c.drawRoundRect(rect, dp(3), dp(3), fill); // the same corners as the box around it
 
         c.drawRect(l, t, r, b, track);
 
@@ -115,22 +111,23 @@ final class BoxView extends View {
             path.lineTo(px, py);
             c.drawPath(path, trail);
         }
-        c.drawCircle(px, py, dp(16), glow);
-        c.drawCircle(px, py, dp(8), dot);
+        c.drawCircle(px, py, dp(9), dot);
 
         // side labels, rotated to run along their side
         float gap = dp(18);
         float[][] at = {{l - gap, cy, -90}, {cx, t - gap + dp(5), 0}, {r + gap, cy, 90}, {cx, b + gap + dp(5), 0}};
         for (int i = 0; i < 4; i++) {
-            side.setColor(i == phase ? ACCENT : durations[i] == 0 ? 0x40FFFFFF : MUTED);
+            if (durations[i] == 0) continue; // a skipped hold
+            side.setColor(i == phase ? ACCENT : MUTED);
             c.save();
             c.rotate(at[i][2], at[i][0], at[i][1]);
             float base = at[i][2] == 0 ? at[i][1] : at[i][1] + dp(5);
-            c.drawText(Prefs.SIDE_LABELS[i] + "  " + durations[i], at[i][0], base, side);
+            c.drawText(Prefs.SIDE_LABELS[i] + " " + durations[i], at[i][0], base, side);
             c.restore();
         }
 
-        c.drawText(title, cx, cy - dp(44), label);
+        // "Ready" and "Well done" have no number under them, so they sit in the middle
+        c.drawText(title, cx, big.isEmpty() ? cy + dp(8) : cy - dp(44), label);
         c.drawText(big, cx, cy + dp(52), number);
     }
 
