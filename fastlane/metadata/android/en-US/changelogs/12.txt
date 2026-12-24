@@ -1,0 +1,2 @@
+* The knock sounds more like real wood, and each one is a little different.
+* Installs again on some cars, tablets and TVs that 1.0.9 left out.
