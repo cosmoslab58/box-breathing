@@ -16,10 +16,10 @@ import java.nio.ByteOrder;
  */
 final class Sounds {
     static final int TICK = 0, TICK_ACCENT = 1, KNOCK = 2, KNOCK_ACCENT = 3;
-    static final int CHIME_IN = 4, CHIME_HOLD = 5, CHIME_OUT = 6, GONG = 7;
+    static final int CHIME_IN = 4, CHIME_HOLD = 5, CHIME_OUT = 6, GONG = 7, TOCK = 8;
     private static final String[] NAMES =
-            {"tick", "tick_accent", "knock", "knock_accent", "chime_in", "chime_hold", "chime_out", "gong"};
-    private static final String VERSION = "-4.wav"; // raise when any sound changes, so phones make them afresh
+            {"tick", "tick_accent", "knock", "knock_accent", "chime_in", "chime_hold", "chime_out", "gong", "tock"};
+    private static final String VERSION = "-5.wav"; // raise when any sound changes, so phones make them afresh
     private static final int RATE = 44100;
     private static final int TAKES = 4; // of each knock, so that no two in a row are the same
 
@@ -74,8 +74,9 @@ final class Sounds {
 
     private static short[] make(int sound, int take) {
         return switch (sound) {
-            case TICK -> pcm(tick(1100), 0.75);
-            case TICK_ACCENT -> pcm(tick(1650), 0.79);
+            case TICK -> pcm(clock(1), 0.34);
+            case TICK_ACCENT -> pcm(clock(1), 0.42);
+            case TOCK -> pcm(clock(0.86), 0.306);
             case KNOCK -> pcm(room(knock(800, take), 0.18, 0.12), 0.55);
             case KNOCK_ACCENT -> pcm(room(knock(960, take), 0.18, 0.12), 0.66);
             case CHIME_IN -> pcm(room(bowl(392, 1.9, 1), 0.35, 0.5), 0.9);     // G4: rising on the in-breath
@@ -122,14 +123,24 @@ final class Sounds {
         return s;
     }
 
-    /** A short, crisp click: two partials that don't quite agree, gone in about 12 ms. */
-    private static double[] tick(double f) {
-        double[] s = new double[(int) (RATE * 0.08)];
-        for (int i = 0; i < s.length; i++) {
-            double t = (double) i / RATE;
-            s[i] = Math.min(1, t / 0.001) * Math.exp(-t / 0.012)
-                    * (0.7 * Math.sin(2 * Math.PI * f * t) + 0.3 * Math.sin(2 * Math.PI * f * 2.31 * t));
+    /** A wall clock, cleaned up: one soft tap that rings three short tones, gone in about 40 ms. */
+    private static double[] clock(double pitch) {
+        double[] f = {1900, 1050, 560}, amp = {0.35, 0.7, 0.6}, decay = {0.005, 0.008, 0.013};
+        int n = (int) (RATE * 0.12), tap = (int) (RATE * 0.0007);
+        double[] s = new double[n];
+        for (int k = 0; k < f.length; k++) {
+            double w = 2 * Math.PI * f[k] * pitch / RATE, damp = Math.exp(-1 / (decay[k] * RATE)), y1 = 0, y2 = 0, max = 0;
+            double[] tone = new double[n];
+            for (int i = 0; i < n; i++) {
+                double push = i < tap ? 0.5 - 0.5 * Math.cos(2 * Math.PI * i / tap) : 0;
+                tone[i] = push + 2 * damp * Math.cos(w) * y1 - damp * damp * y2;
+                y2 = y1;
+                y1 = tone[i];
+                max = Math.max(max, Math.abs(tone[i]));
+            }
+            for (int i = 0; i < n; i++) s[i] += amp[k] * tone[i] / max;
         }
+        for (int i = 0; i < n; i++) s[i] *= smooth((n - i) / (RATE * 0.03));
         return s;
     }
 

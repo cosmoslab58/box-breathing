@@ -345,13 +345,13 @@ public class MainActivity extends Activity {
 
     private void announce(Snap s) {
         if (s.leadIn) {
-            second(s.leadSec, false);
+            second(s.leadSec, false, s.leadSec % 2 == 1); // 1 is a tock, so the first phase opens on a tick
             return;
         }
         int sec = (int) (s.phaseElapsed / 1000);
         int n = shown(s.phase, sec);
         if (sec > 0) {
-            second(n, false);
+            second(n, false, sec % 2 == 1);
             return;
         }
         if (prefs.vibrate()) buzz(70);
@@ -360,15 +360,15 @@ public class MainActivity extends Activity {
             // the chime marks this second by itself; a tick, knock or spoken number on top of it sounds rough
             case "chime" -> sounds.play(s.phase == 0 ? Sounds.CHIME_IN
                     : s.phase == 2 ? Sounds.CHIME_OUT : Sounds.CHIME_HOLD, prefs.gain());
-            default -> second(n, true);
+            default -> second(n, true, false);
         }
     }
 
-    /** The every-second sound; accent marks the first second of a phase. */
-    private void second(int n, boolean accent) {
+    /** The every-second sound; accent marks the first second of a phase, tock every other one after it. */
+    private void second(int n, boolean accent, boolean tock) {
         float g = prefs.gain();
         switch (prefs.str(Prefs.SECOND)) {
-            case "tick" -> sounds.play(accent ? Sounds.TICK_ACCENT : Sounds.TICK, g);
+            case "tick" -> sounds.play(accent ? Sounds.TICK_ACCENT : tock ? Sounds.TOCK : Sounds.TICK, g);
             case "beep" -> sounds.play(accent ? Sounds.KNOCK_ACCENT : Sounds.KNOCK, g); // the name it was first saved under
             case "voice" -> say(String.valueOf(n));
             default -> { }
