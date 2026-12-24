@@ -345,13 +345,13 @@ public class MainActivity extends Activity {
 
     private void announce(Snap s) {
         if (s.leadIn) {
-            second(s.leadSec, false, s.leadSec % 2 == 1); // 1 is a tock, so the first phase opens on a tick
+            second(s.leadSec, false, s.leadSec == 1);
             return;
         }
         int sec = (int) (s.phaseElapsed / 1000);
         int n = shown(s.phase, sec);
         if (sec > 0) {
-            second(n, false, sec % 2 == 1);
+            second(n, false, sec == secs[s.phase] - 1);
             return;
         }
         if (prefs.vibrate()) buzz(70);
@@ -364,7 +364,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** The every-second sound; accent marks the first second of a phase, tock every other one after it. */
+    /** The every-second sound; accent marks the first second of a phase, tock the last: tick tick tick tock. */
     private void second(int n, boolean accent, boolean tock) {
         float g = prefs.gain();
         switch (prefs.str(Prefs.SECOND)) {
