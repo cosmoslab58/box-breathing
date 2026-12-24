@@ -19,11 +19,13 @@ final class Sounds {
     static final int CHIME_IN = 4, CHIME_HOLD = 5, CHIME_OUT = 6, GONG = 7;
     private static final String[] NAMES =
             {"tick", "tick_accent", "knock", "knock_accent", "chime_in", "chime_hold", "chime_out", "gong"};
-    private static final String VERSION = "-3.wav"; // raise when any sound changes, so phones make them afresh
+    private static final String VERSION = "-4.wav"; // raise when any sound changes, so phones make them afresh
     private static final int RATE = 44100;
+    private static final int TAKES = 4; // of each knock, so that no two in a row are the same
 
     private final SoundPool pool;
-    private final int[] ids = new int[NAMES.length]; // 0 until loaded; guarded by this
+    private final int[][] ids = new int[NAMES.length][TAKES]; // 0 until loaded; guarded by this
+    private int take; // guarded by this
     private boolean released;
 
     Sounds(Context c) {
@@ -37,7 +39,10 @@ final class Sounds {
     }
 
     synchronized void play(int sound, float gain) {
-        if (gain > 0 && !released && ids[sound] != 0) pool.play(ids[sound], gain, gain, 1, 0, 1f);
+        if (gain <= 0 || released) return;
+        take = (take + 1 + (int) (Math.random() * (TAKES - 1))) % TAKES; // any but the last one
+        int id = ids[sound][take % takes(sound)];
+        if (id != 0) pool.play(id, gain, gain, 1, 0, 1f);
     }
 
     synchronized void release() {
@@ -45,28 +50,34 @@ final class Sounds {
         pool.release();
     }
 
+    private static int takes(int sound) {
+        return sound == KNOCK || sound == KNOCK_ACCENT ? TAKES : 1;
+    }
+
     private void loadAll(File dir) {
         dir.mkdirs();
         File[] old = dir.listFiles((d, name) -> name.endsWith(".wav") && !name.endsWith(VERSION));
         if (old != null) for (File f : old) f.delete();
         for (int i = 0; i < NAMES.length; i++) {
-            File f = new File(dir, NAMES[i] + VERSION);
-            if (!f.exists() && !write(f, make(i))) continue;
-            synchronized (this) {
-                if (released) return;
-                ids[i] = pool.load(f.getPath(), 1);
+            for (int t = 0; t < takes(i); t++) {
+                File f = new File(dir, NAMES[i] + t + VERSION);
+                if (!f.exists() && !write(f, make(i, t))) continue;
+                synchronized (this) {
+                    if (released) return;
+                    ids[i][t] = pool.load(f.getPath(), 1);
+                }
             }
         }
     }
 
     // ---- synthesis ----
 
-    private static short[] make(int sound) {
+    private static short[] make(int sound, int take) {
         return switch (sound) {
             case TICK -> pcm(tick(1100), 0.75);
             case TICK_ACCENT -> pcm(tick(1650), 0.79);
-            case KNOCK -> pcm(room(knock(820), 0.25, 0.12), 0.52);
-            case KNOCK_ACCENT -> pcm(room(knock(1000), 0.25, 0.12), 0.62);
+            case KNOCK -> pcm(room(knock(800, take), 0.18, 0.12), 0.55);
+            case KNOCK_ACCENT -> pcm(room(knock(960, take), 0.18, 0.12), 0.66);
             case CHIME_IN -> pcm(room(bowl(392, 1.9, 1), 0.35, 0.5), 0.9);     // G4: rising on the in-breath
             case CHIME_HOLD -> pcm(room(bowl(329.6, 1.9, 1), 0.35, 0.5), 0.9); // E4
             case CHIME_OUT -> pcm(room(bowl(261.6, 1.9, 1), 0.35, 0.5), 0.9);  // C4: falling on the out-breath
@@ -83,16 +94,31 @@ final class Sounds {
         return 0.5 - 0.5 * Math.cos(Math.PI * Math.max(0, Math.min(1, x)));
     }
 
-    /** A soft wooden knock. */
-    private static double[] knock(double f) {
-        double len = 0.09;
-        double[] s = new double[(int) (RATE * len)];
-        for (int i = 0; i < s.length; i++) {
-            double t = (double) i / RATE;
-            s[i] = smooth(t / 0.002) * smooth((len - t) / 0.03)
-                    * (0.8 * Math.exp(-t / 0.012) * Math.sin(2 * Math.PI * f * t)
-                    + 0.35 * Math.exp(-t / 0.005) * Math.sin(2 * Math.PI * f * 1.6 * t));
+    /**
+     * A mallet on wood: a push under a millisecond long, a little rough, sets five uneven tones ringing, and
+     * the higher ones die sooner. Each take is struck slightly differently.
+     */
+    private static double[] knock(double f, int take) {
+        double[] ratio = {0.52, 1, 1.63, 2.71, 4.3}, amp = {0.1, 1, 0.6, 0.5, 0.35}, q = {9, 20, 18, 16, 14};
+        java.util.Random r = new java.util.Random(107 + 7 * take); // seeded, so a take is the same on every phone
+        int n = (int) (RATE * 0.16), contact = (int) (RATE * 0.0008);
+        double[] push = new double[n], s = new double[n];
+        double rough = 0;
+        for (int i = 0; i < contact; i++) {
+            rough += 0.5 * (r.nextGaussian() - rough);
+            push[i] = (0.5 - 0.5 * Math.cos(2 * Math.PI * i / contact)) * (1 + 0.9 * rough);
         }
+        for (int k = 0; k < ratio.length; k++) {
+            double fk = f * ratio[k] * (1 + 0.006 * r.nextGaussian()), gain = amp[k] * (1 + 0.15 * r.nextGaussian());
+            double w = 2 * Math.PI * fk / RATE, damp = Math.exp(-Math.PI * fk / (q[k] * RATE)), y1 = 0, y2 = 0;
+            for (int i = 0; i < n; i++) {
+                double y = push[i] * Math.sin(w) + 2 * damp * Math.cos(w) * y1 - damp * damp * y2;
+                y2 = y1;
+                y1 = y;
+                s[i] += gain * y;
+            }
+        }
+        for (int i = 0; i < n; i++) s[i] *= smooth((n - i) / (RATE * 0.04));
         return s;
     }
 
