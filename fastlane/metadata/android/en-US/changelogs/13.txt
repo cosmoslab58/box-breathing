@@ -1,0 +1,2 @@
+* A new default sound for the seconds: a soft clock that goes tick, tick, tick, tock. The tock lands on the last second, so you know a change is coming.
+* It replaces the knock. The original tick is still there; you can choose in Settings.

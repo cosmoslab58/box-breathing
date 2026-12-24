@@ -14,8 +14,8 @@ android {
         minSdk 29
         targetSdk 36
         // bump both for each release and tag it vX.Y.Z; F-Droid reads them from here
-        versionCode 12
-        versionName "1.0.10"
+        versionCode 13
+        versionName "1.0.11"
         // -Pplay builds the Google Play bundle: Play's payments policy rules out the PayPal link
         buildConfigField "boolean", "PLAY", project.hasProperty("play") ? "true" : "false"
     }
