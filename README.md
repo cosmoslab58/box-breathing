@@ -6,7 +6,7 @@ accounts or network access. It is plain Java with no dependencies, and every sou
 
 - **The box:** a dot travels the square one side per phase (up = in, top = hold, down = out,
   bottom = hold) and leaves a trail for the round; an inner square swells and shrinks with the breath.
-- **Audio timer:** a sound on every second (tick, wooden knock, spoken count, or off) and a
+- **Audio timer:** a sound on every second (tick, soft clock, spoken count, or off) and a
   phase-change cue (singing bowl chime, spoken "Breathe in / Hold / Breathe out", or off, which
   accents the first tick instead).
   All sounds are synthesized in code by `Sounds.java`. Optional vibration on each phase change.

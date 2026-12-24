@@ -31,7 +31,7 @@ final class Prefs {
     String str(String k) {
         return sp.getString(k, switch (k) {
             case COUNT -> "up";
-            case SECOND -> "beep"; // shown as Knock
+            case SECOND -> "beep"; // shown as Clock
             case CUE -> "off";
             default -> "";
         });

@@ -121,7 +121,7 @@ public class SettingsActivity extends Activity {
 
         heading(col, "Sound");
         segmented(col, "Every second", Prefs.SECOND,
-                new String[]{"tick", "beep", "voice", "off"}, new String[]{"Tick", "Knock", "Voice", "Off"});
+                new String[]{"tick", "beep", "voice", "off"}, new String[]{"Tick", "Clock", "Voice", "Off"});
         segmented(col, "Phase change", Prefs.CUE,
                 new String[]{"chime", "voice", "off"}, new String[]{"Chime", "Voice", "Off"});
         volume(col);
@@ -261,7 +261,7 @@ public class SettingsActivity extends Activity {
 
             @Override
             public void onStopTrackingTouch(SeekBar s) {
-                // with no tick or knock chosen, let the chime show how loud this is
+                // with no tick or clock chosen, let the chime show how loud this is
                 if (!preview()) sounds.play(Sounds.CHIME_HOLD, prefs.gain());
             }
         });
@@ -272,7 +272,7 @@ public class SettingsActivity extends Activity {
     private boolean preview() {
         switch (prefs.str(Prefs.SECOND)) {
             case "tick" -> sounds.play(Sounds.TICK_ACCENT, prefs.gain());
-            case "beep" -> sounds.play(Sounds.KNOCK_ACCENT, prefs.gain());
+            case "beep" -> sounds.play(Sounds.CLOCK_ACCENT, prefs.gain());
             default -> { return false; }
         }
         return true;
