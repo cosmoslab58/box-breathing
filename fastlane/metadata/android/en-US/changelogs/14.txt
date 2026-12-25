@@ -1,0 +1,1 @@
+* The clock's tock now lands on the change to the next phase, together with the vibration.
