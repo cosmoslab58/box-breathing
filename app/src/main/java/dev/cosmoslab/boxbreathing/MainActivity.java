@@ -345,13 +345,13 @@ public class MainActivity extends Activity {
 
     private void announce(Snap s) {
         if (s.leadIn) {
-            second(s.leadSec, false, s.leadSec == 1);
+            second(s.leadSec, false);
             return;
         }
         int sec = (int) (s.phaseElapsed / 1000);
         int n = shown(s.phase, sec);
         if (sec > 0) {
-            second(n, false, sec == secs[s.phase] - 1);
+            second(n, false);
             return;
         }
         if (prefs.vibrate()) buzz(70);
@@ -360,16 +360,16 @@ public class MainActivity extends Activity {
             // the chime marks this second by itself; a tick or spoken number on top of it sounds rough
             case "chime" -> sounds.play(s.phase == 0 ? Sounds.CHIME_IN
                     : s.phase == 2 ? Sounds.CHIME_OUT : Sounds.CHIME_HOLD, prefs.gain());
-            default -> second(n, true, false);
+            default -> second(n, true);
         }
     }
 
-    /** The every-second sound; accent marks the first second of a phase, tock the last (the clock goes tick tick tick tock). */
-    private void second(int n, boolean accent, boolean tock) {
+    /** The every-second sound; accent marks the change to a new phase, with the buzz: tick tick tick TOCK. */
+    private void second(int n, boolean accent) {
         float g = prefs.gain();
         switch (prefs.str(Prefs.SECOND)) {
             case "tick" -> sounds.play(accent ? Sounds.TICK_ACCENT : Sounds.TICK, g);
-            case "beep" -> sounds.play(accent ? Sounds.CLOCK_ACCENT : tock ? Sounds.CLOCK_TOCK : Sounds.CLOCK, g); // the name it was first saved under
+            case "beep" -> sounds.play(accent ? Sounds.CLOCK_TOCK : Sounds.CLOCK, g); // the name it was first saved under
             case "voice" -> say(String.valueOf(n));
             default -> { }
         }

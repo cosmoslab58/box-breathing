@@ -272,7 +272,7 @@ public class SettingsActivity extends Activity {
     private boolean preview() {
         switch (prefs.str(Prefs.SECOND)) {
             case "tick" -> sounds.play(Sounds.TICK_ACCENT, prefs.gain());
-            case "beep" -> sounds.play(Sounds.CLOCK_ACCENT, prefs.gain());
+            case "beep" -> sounds.play(Sounds.CLOCK_TOCK, prefs.gain());
             default -> { return false; }
         }
         return true;

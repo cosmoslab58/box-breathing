@@ -15,11 +15,11 @@ import java.nio.ByteOrder;
  * here. They are made once, on a background thread, and kept in the cache as WAVs for SoundPool.
  */
 final class Sounds {
-    static final int TICK = 0, TICK_ACCENT = 1, CLOCK = 2, CLOCK_ACCENT = 3, CLOCK_TOCK = 4;
-    static final int CHIME_IN = 5, CHIME_HOLD = 6, CHIME_OUT = 7, GONG = 8;
+    static final int TICK = 0, TICK_ACCENT = 1, CLOCK = 2, CLOCK_TOCK = 3;
+    static final int CHIME_IN = 4, CHIME_HOLD = 5, CHIME_OUT = 6, GONG = 7;
     private static final String[] NAMES =
-            {"tick", "tick_accent", "clock", "clock_accent", "clock_tock", "chime_in", "chime_hold", "chime_out", "gong"};
-    private static final String VERSION = "-5.wav"; // raise when any sound changes, so phones make them afresh
+            {"tick", "tick_accent", "clock", "clock_tock", "chime_in", "chime_hold", "chime_out", "gong"};
+    private static final String VERSION = "-6.wav"; // raise when any sound changes, so phones make them afresh
     private static final int RATE = 44100;
 
     private final SoundPool pool;
@@ -66,8 +66,7 @@ final class Sounds {
             case TICK -> pcm(tick(1100), 0.75);
             case TICK_ACCENT -> pcm(tick(1650), 0.79);
             case CLOCK -> pcm(clock(1), 0.34);
-            case CLOCK_ACCENT -> pcm(clock(1), 0.42);
-            case CLOCK_TOCK -> pcm(clock(0.86), 0.306);
+            case CLOCK_TOCK -> pcm(clock(0.86), 0.42);
             case CHIME_IN -> pcm(room(bowl(392, 1.9, 1), 0.35, 0.5), 0.9);     // G4: rising on the in-breath
             case CHIME_HOLD -> pcm(room(bowl(329.6, 1.9, 1), 0.35, 0.5), 0.9); // E4
             case CHIME_OUT -> pcm(room(bowl(261.6, 1.9, 1), 0.35, 0.5), 0.9);  // C4: falling on the out-breath
