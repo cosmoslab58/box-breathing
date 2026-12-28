@@ -4,6 +4,8 @@ A lightweight Android timer for box breathing and its relatives. The whole app i
 (other breathing apps are 50 to 75 MB), out of the box it asks only for vibration, and it has no ads,
 accounts or network access. It is plain Java with no dependencies, and every sound is generated in code.
 
+**[Help get Box Breathing onto Google Play: testers wanted](https://github.com/cosmoslab58/box-breathing/issues/5)**
+
 - **The box:** a dot travels the square one side per phase (up = in, top = hold, down = out,
   bottom = hold) and leaves a trail for the round; an inner square swells and shrinks with the breath.
 - **Audio timer:** a sound on every second (tick, soft clock, spoken count, or off) and a
