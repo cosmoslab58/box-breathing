@@ -1,11 +1,10 @@
 package dev.cosmoslab.boxbreathing;
 
-import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
+import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.media.AudioAttributes;
-import android.media.AudioManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -15,16 +14,12 @@ import android.os.VibrationAttributes;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.speech.tts.TextToSpeech;
-import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.view.accessibility.AccessibilityManager;
-import android.view.accessibility.AccessibilityNodeInfo;
-import android.widget.Button;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -37,14 +32,10 @@ import java.util.Locale;
  * the audio at those boundaries; the box redraws every frame from the same clock. Pausing
  * shifts t0 forward by the time spent paused.
  */
-public class MainActivity extends Activity {
-    static final int BG = 0xFF0E1A22, SURFACE = 0xFF1A2B36;
-
+public class MainActivity extends Screen {
     private enum State { IDLE, RUNNING, PAUSED, DONE }
 
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private Prefs prefs;
-    private Sounds sounds;
     private TextToSpeech tts;
     private boolean ttsReady;
     private Vibrator vibrator;
@@ -58,17 +49,12 @@ public class MainActivity extends Activity {
     private State state = State.IDLE;
     private int[] secs;
     private long[] durMs = new long[4];
-    private long cycleMs, t0, pausedAt, lastKey = Long.MIN_VALUE;
+    private long cycleMs, t0, pausedAt, lastKey = Long.MIN_VALUE, statsSecond;
     private int minutes, rounds; // 0 = until stopped
 
     @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
-        // draw edge to edge on every version, as targetSdk 35 forces on Android 15; insets pad the content
-        if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
-        setVolumeControlStream(AudioManager.STREAM_MUSIC);
-        prefs = new Prefs(this);
-        sounds = new Sounds(this);
         vibrator = getSystemService(Vibrator.class);
         tts = new TextToSpeech(this, status -> {
             if (status != TextToSpeech.SUCCESS) return;
@@ -81,14 +67,13 @@ public class MainActivity extends Activity {
                     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
             ttsReady = true;
         });
-        BoxView.accent = prefs.accent();
-        setContentView(buildUi());
-        if (!prefs.disclaimerAccepted()) {
+        setRoot(buildUi());
+        if (!prefs.on(Prefs.ACCEPTED)) {
             new AlertDialog.Builder(this)
                     .setTitle("Before you start")
                     .setMessage(Prefs.DISCLAIMER)
                     .setCancelable(false)
-                    .setPositiveButton("I understand", (d, w) -> prefs.acceptDisclaimer())
+                    .setPositiveButton("I understand", (d, w) -> prefs.put(Prefs.ACCEPTED, true))
                     .show();
         }
     }
@@ -96,25 +81,13 @@ public class MainActivity extends Activity {
     private View buildUi() {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(BG);
-        // targetSdk 35 draws edge to edge, so keep content clear of the system bars ourselves
-        root.setOnApplyWindowInsetsListener((v, in) -> {
-            v.setPadding(in.getSystemWindowInsetLeft(), in.getSystemWindowInsetTop(),
-                    in.getSystemWindowInsetRight(), in.getSystemWindowInsetBottom());
-            return in;
-        });
 
         LinearLayout top = new LinearLayout(this);
         this.top = top;
         top.setGravity(Gravity.CENTER_VERTICAL);
         top.setPadding(dp(20), dp(12), dp(8), 0);
         top.addView(text("Box Breathing", 22, BoxView.TEXT), new LinearLayout.LayoutParams(0, -2, 1));
-        ImageView settings = new ImageView(this);
-        settings.setImageResource(R.drawable.ic_settings);
-        settings.setScaleType(ImageView.ScaleType.CENTER);
-        settings.setContentDescription("Settings");
-        asButton(settings);
-        settings.setOnClickListener(v -> {
+        View settings = icon(R.drawable.ic_settings, "Settings", v -> {
             if (state == State.RUNNING) pause();
             else if (state == State.DONE) stop();
             startActivity(new Intent(this, SettingsActivity.class));
@@ -165,7 +138,7 @@ public class MainActivity extends Activity {
         super.onStop();
         // Without the screen-off option there is no foreground service, so leaving the app pauses
         // rather than ticking unreliably in the background. With it, SessionService keeps us running.
-        if (state == State.RUNNING && !prefs.background()) pause();
+        if (state == State.RUNNING && !prefs.on(Prefs.BACKGROUND)) pause();
     }
 
     @Override
@@ -173,7 +146,6 @@ public class MainActivity extends Activity {
         super.onDestroy();
         SessionService.stop(this);
         handler.removeCallbacksAndMessages(null);
-        sounds.release();
         tts.shutdown();
     }
 
@@ -209,7 +181,7 @@ public class MainActivity extends Activity {
         lastKey = Long.MIN_VALUE;
         state = State.RUNNING;
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        if (prefs.background()) SessionService.start(this);
+        if (prefs.on(Prefs.BACKGROUND)) SessionService.start(this);
         startLoops();
         refreshButtons();
     }
@@ -221,6 +193,7 @@ public class MainActivity extends Activity {
     private void startLoops() {
         handler.removeCallbacks(beat);
         box.removeCallbacks(frame); // also drops a pending postOnAnimation
+        statsSecond = Long.MIN_VALUE;
         handler.post(beat);
         box.postOnAnimation(frame);
     }
@@ -240,7 +213,7 @@ public class MainActivity extends Activity {
         t0 += SystemClock.uptimeMillis() - pausedAt;
         state = State.RUNNING;
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        if (prefs.background()) SessionService.start(this);
+        if (prefs.on(Prefs.BACKGROUND)) SessionService.start(this);
         startLoops();
         refreshButtons();
     }
@@ -261,7 +234,7 @@ public class MainActivity extends Activity {
         // one or the other, never the voice on top of the gong
         if (prefs.str(Prefs.CUE).equals("voice") && ttsReady) say("Well done");
         else sounds.play(Sounds.GONG, prefs.gain());
-        if (prefs.vibrate()) buzz(300);
+        if (prefs.on(Prefs.VIBRATE)) buzz(300);
         box.rest("Well done", "");
         stats.setText(rounds + " rounds, " + clock(rounds * cycleMs));
         refreshButtons();
@@ -287,7 +260,7 @@ public class MainActivity extends Activity {
     /** Hiding applies only while a session runs, and never with a screen reader (hidden buttons can't be found). */
     private boolean hidingActive() {
         AccessibilityManager am = getSystemService(AccessibilityManager.class);
-        return state == State.RUNNING && prefs.hideButtons() && (am == null || !am.isTouchExplorationEnabled());
+        return state == State.RUNNING && prefs.on(Prefs.HIDE_BUTTONS) && (am == null || !am.isTouchExplorationEnabled());
     }
 
     private void showControlsBriefly() {
@@ -385,16 +358,21 @@ public class MainActivity extends Activity {
         @Override
         public void run() {
             if (state != State.RUNNING) return;
-            Snap s = snap(SystemClock.uptimeMillis());
+            long now = SystemClock.uptimeMillis();
+            Snap s = snap(now);
             if (s.done) return; // beat finishes the session
+            // the square moves every frame, the line under it only once a second
+            long second = Math.floorDiv(now - t0, 1000);
+            boolean tick = second != statsSecond;
+            statsSecond = second;
             if (s.leadIn) {
                 box.rest("Get ready", String.valueOf(s.leadSec));
-                stats.setText(rounds == 0 ? "Round 1" : "Round 1 of " + rounds);
+                if (tick) stats.setText(rounds == 0 ? "Round 1" : "Round 1 of " + rounds);
             } else {
                 int sec = (int) (s.phaseElapsed / 1000);
                 box.show(s.phase, (float) s.phaseElapsed / durMs[s.phase],
                         Prefs.PHASE_NAMES[s.phase], String.valueOf(shown(s.phase, sec)));
-                stats.setText(rounds == 0 ? "Round " + s.round + ", " + clock(s.elapsed)
+                if (tick) stats.setText(rounds == 0 ? "Round " + s.round + ", " + clock(s.elapsed)
                         : "Round " + s.round + " of " + rounds + ", "
                         + clock(rounds * cycleMs - s.elapsed + 999) + " left");
             }
@@ -419,7 +397,7 @@ public class MainActivity extends Activity {
             second(n, false);
             return;
         }
-        if (prefs.vibrate()) buzz(70);
+        if (prefs.on(Prefs.VIBRATE)) buzz(70);
         switch (prefs.str(Prefs.CUE)) {
             case "voice" -> say(Prefs.PHASE_NAMES[s.phase]);
             // the chime marks this second by itself; a tick or spoken number on top of it sounds rough
@@ -468,41 +446,16 @@ public class MainActivity extends Activity {
         return String.format(Locale.US, "%d:%02d", s / 60, s % 60);
     }
 
-    TextView text(String s, float sp, int color) {
-        TextView t = new TextView(this);
-        t.setText(s);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
-        t.setTextColor(color);
-        return t;
-    }
-
     private TextView button(String s, boolean primary) {
         TextView b = text(s, 17, primary ? BoxView.onAccent() : BoxView.TEXT);
         b.setGravity(Gravity.CENTER);
         b.setAllCaps(false);
-        b.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+        b.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         GradientDrawable bg = new GradientDrawable();
         bg.setCornerRadius(dp(28));
-        bg.setColor(primary ? BoxView.accent : SURFACE);
+        bg.setColor(primary ? BoxView.accent : BoxView.SURFACE);
         b.setBackground(bg);
         asButton(b);
         return b;
-    }
-
-    /** Clickable, and announced by screen readers as a button (TextView alone reads as plain text). */
-    static void asButton(View v) {
-        v.setClickable(true);
-        v.setFocusable(true);
-        v.setAccessibilityDelegate(new View.AccessibilityDelegate() {
-            @Override
-            public void onInitializeAccessibilityNodeInfo(View host, AccessibilityNodeInfo info) {
-                super.onInitializeAccessibilityNodeInfo(host, info);
-                info.setClassName(Button.class.getName());
-            }
-        });
-    }
-
-    int dp(float v) {
-        return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()));
     }
 }

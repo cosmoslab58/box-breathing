@@ -1,7 +1,6 @@
 package dev.cosmoslab.boxbreathing;
 
 import android.Manifest;
-import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -11,14 +10,12 @@ import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
-import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
@@ -26,36 +23,23 @@ import android.widget.Switch;
 import android.widget.TextView;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.function.IntFunction;
 
 /** Every change saves immediately; the main screen reloads on return. */
-public class SettingsActivity extends Activity {
+public class SettingsActivity extends Screen {
     static final String DONATE_URL =
             "https://www.paypal.com/donate/?business=nathancrosty%40gmail.com&item_name=Box+Breathing&currency_code=USD";
     private static final int[][] PRESETS = {{4, 4, 4, 4}, {6, 6, 6, 6}, {4, 7, 8, 0}, {5, 0, 5, 0}};
     private static final String[] PRESET_NAMES = {"Box", "Long box", "4-7-8", "Coherent"};
 
-    private Prefs prefs;
-    private Sounds sounds;
     private final List<Runnable> refreshers = new ArrayList<>();
 
     @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
-        // draw edge to edge on every version, as targetSdk 35 forces on Android 15; insets pad the content
-        if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
-        setVolumeControlStream(AudioManager.STREAM_MUSIC);
-        prefs = new Prefs(this);
-        sounds = new Sounds(this);
-
         ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(MainActivity.BG);
-        scroll.setOnApplyWindowInsetsListener((v, in) -> {
-            v.setPadding(in.getSystemWindowInsetLeft(), in.getSystemWindowInsetTop(),
-                    in.getSystemWindowInsetRight(), in.getSystemWindowInsetBottom());
-            return in;
-        });
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
         col.setPadding(dp(20), dp(8), dp(20), dp(32));
@@ -63,12 +47,7 @@ public class SettingsActivity extends Activity {
 
         LinearLayout top = new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);
-        ImageView back = new ImageView(this);
-        back.setImageResource(R.drawable.ic_back);
-        back.setScaleType(ImageView.ScaleType.CENTER);
-        back.setContentDescription("Back");
-        MainActivity.asButton(back);
-        back.setOnClickListener(v -> finish());
+        View back = icon(R.drawable.ic_back, "Back", v -> finish());
         LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(dp(48), dp(48));
         bl.leftMargin = -dp(12); // lines the arrow itself up with the text below
         top.addView(back, bl);
@@ -84,10 +63,7 @@ public class SettingsActivity extends Activity {
                 for (int k = 0; k < 4; k++) prefs.put(Prefs.PHASE_KEYS[k], p[k]);
                 refresh();
             });
-            refreshers.add(() -> {
-                boolean on = java.util.Arrays.equals(prefs.phases(), p);
-                select(chip, on);
-            });
+            refreshers.add(() -> select(chip, Arrays.equals(prefs.phases(), p)));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(44), 1);
             if (i > 0) lp.leftMargin = dp(8);
             presets.addView(chip, lp);
@@ -105,31 +81,15 @@ public class SettingsActivity extends Activity {
         stepper(col, "Length", Prefs.MINUTES, 0, 60, v -> v == 0 ? "Open" : v + " min");
         stepper(col, "Get-ready countdown", Prefs.LEAD, 0, 10, v -> v == 0 ? "Off" : v + " s");
         segmented(col, "Count", Prefs.COUNT, new String[]{"up", "down"}, new String[]{"Up", "Down"});
-        Switch bg = new Switch(this);
-        bg.setText("Keep running with the screen off");
-        bg.setTextColor(BoxView.TEXT);
-        bg.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-        bg.setChecked(prefs.background());
-        bg.setOnCheckedChangeListener((b, on) -> {
-            prefs.putBackground(on);
+        toggle(col, "Keep running with the screen off", 4, Prefs.BACKGROUND, () -> {
             // Android 13+ needs permission to show the session notification; asked only when turned on
-            if (on && Build.VERSION.SDK_INT >= 33
+            if (Build.VERSION.SDK_INT >= 33
                     && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
                 requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1);
         });
-        bg.setPadding(0, dp(14), 0, dp(4));
-        col.addView(bg);
-        TextView bgNote = text("Ticks and cues continue when the screen turns off or you switch apps. "
-                + "Shows a notification while a session runs.", 13, BoxView.MUTED);
-        col.addView(bgNote);
-        Switch hide = new Switch(this);
-        hide.setText("Hide buttons during a session");
-        hide.setTextColor(BoxView.TEXT);
-        hide.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-        hide.setChecked(prefs.hideButtons());
-        hide.setOnCheckedChangeListener((b, on) -> prefs.putHideButtons(on));
-        hide.setPadding(0, dp(14), 0, dp(4));
-        col.addView(hide);
+        col.addView(text("Ticks and cues continue when the screen turns off or you switch apps. "
+                + "Shows a notification while a session runs.", 13, BoxView.MUTED));
+        toggle(col, "Hide buttons during a session", 4, Prefs.HIDE_BUTTONS, null);
         col.addView(text("Only the square and the round stay on screen. Tap to show the buttons.", 13, BoxView.MUTED));
 
         heading(col, "Sound");
@@ -137,15 +97,11 @@ public class SettingsActivity extends Activity {
                 new String[]{"tick", "beep", "voice", "off"}, new String[]{"Tick", "Clock", "Voice", "Off"});
         segmented(col, "Phase change", Prefs.CUE,
                 new String[]{"chime", "voice", "off"}, new String[]{"Chime", "Voice", "Off"});
-        volume(col);
-        Switch vib = new Switch(this);
-        vib.setText("Vibrate on phase change");
-        vib.setTextColor(BoxView.TEXT);
-        vib.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-        vib.setChecked(prefs.vibrate());
-        vib.setOnCheckedChangeListener((b, on) -> prefs.putVibrate(on));
-        vib.setPadding(0, dp(14), 0, dp(14));
-        col.addView(vib);
+        slider(col, "Volume", Prefs.VOLUME, 100, null, () -> {
+            // with no tick or clock chosen, let the chime show how loud this is
+            if (!preview()) sounds.play(Sounds.CHIME_HOLD, prefs.gain());
+        });
+        toggle(col, "Vibrate on phase change", 14, Prefs.VIBRATE, null);
 
         TextView note = text("The phone volume buttons set the overall level; the slider sets it "
                 + "relative to other media. The screen stays on during a session.", 13, BoxView.MUTED);
@@ -162,8 +118,7 @@ public class SettingsActivity extends Activity {
 
         if (!BuildConfig.PLAY) addSupport(col);
 
-        setContentView(scroll);
-        refreshers.add(() -> tintControls(col));
+        setRoot(scroll);
         refresh();
     }
 
@@ -171,38 +126,15 @@ public class SettingsActivity extends Activity {
     private void colors(LinearLayout col) {
         int[] rainbow = new int[7];
         for (int i = 0; i < 7; i++) rainbow[i] = Color.HSVToColor(new float[]{i * 60f, 1f, 1f});
-        SeekBar[] bars = {slider(col, "Hue", 360, rainbow), slider(col, "Strength", 100, null),
-                slider(col, "Brightness", 100, null)};
-        SeekBar.OnSeekBarChangeListener moved = new SeekBar.OnSeekBarChangeListener() {
-            // saved on every move, not on letting go: keys and screen readers never "let go"
-            @Override
-            public void onProgressChanged(SeekBar s, int v, boolean user) {
-                if (!user) return;
-                prefs.putColor(new int[]{bars[0].getProgress(), bars[1].getProgress(), bars[2].getProgress()});
-                refresh();
-            }
-
-            @Override
-            public void onStartTrackingTouch(SeekBar s) {
-            }
-
-            @Override
-            public void onStopTrackingTouch(SeekBar s) {
-            }
-        };
-        Runnable place = () -> {
-            int[] c = prefs.color();
-            for (int i = 0; i < 3; i++) bars[i].setProgress(c[i]);
-        };
-        place.run();
-        for (SeekBar b : bars) b.setOnSeekBarChangeListener(moved);
+        slider(col, "Hue", Prefs.HUE, 360, rainbow, null);
+        slider(col, "Strength", Prefs.STRENGTH, 100, null, null);
+        slider(col, "Brightness", Prefs.BRIGHTNESS, 100, null, null);
 
         TextView reset = chip("Reset");
         reset.setContentDescription("Reset color");
         select(reset, false);
         reset.setOnClickListener(v -> {
             prefs.resetColor();
-            place.run();
             refresh();
         });
         refreshers.add(() -> {
@@ -214,9 +146,11 @@ public class SettingsActivity extends Activity {
         col.addView(reset, lp);
     }
 
-    /** track = colors to show along the bar instead of the usual progress line, or null. */
-    private SeekBar slider(LinearLayout col, String title, int max, int[] track) {
-        LinearLayout row = row(col, title);
+    /**
+     * Saves and repaints on every move, not on letting go: keys and screen readers never "let go".
+     * track = colors to show along the bar instead of the usual progress line, or null.
+     */
+    private void slider(LinearLayout col, String title, String key, int max, int[] track, Runnable letGo) {
         SeekBar bar = new SeekBar(this);
         bar.setMax(max);
         bar.setContentDescription(title);
@@ -228,25 +162,30 @@ public class SettingsActivity extends Activity {
             line.setLayerGravity(0, Gravity.CENTER_VERTICAL | Gravity.FILL_HORIZONTAL);
             bar.setProgressDrawable(line);
             bar.setSplitTrack(false);
-            bar.setTag("rainbow");
         }
-        row.addView(bar, new LinearLayout.LayoutParams(0, -2, 2));
-        return bar;
-    }
+        refreshers.add(() -> {
+            bar.setProgress(prefs.get(key));
+            ColorStateList c = ColorStateList.valueOf(BoxView.accent);
+            bar.setThumbTintList(c);
+            if (track == null) bar.setProgressTintList(c);
+        });
+        bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar s, int v, boolean user) {
+                if (!user) return;
+                prefs.put(key, v);
+                refresh();
+            }
 
-    /** Switches and the volume slider follow the chosen color, not the theme's fixed one. */
-    private void tintControls(View v) {
-        if (v instanceof Switch s) {
-            ColorStateList c = new ColorStateList(new int[][]{{android.R.attr.state_checked}, {}},
-                    new int[]{BoxView.accent, BoxView.MUTED});
-            s.setThumbTintList(c);
-            s.setTrackTintList(c); // Android fades the track itself
-        } else if (v instanceof SeekBar b) {
-            if (!"rainbow".equals(b.getTag())) b.setProgressTintList(ColorStateList.valueOf(BoxView.accent));
-            b.setThumbTintList(ColorStateList.valueOf(BoxView.accent));
-        } else if (v instanceof android.view.ViewGroup g) {
-            for (int i = 0; i < g.getChildCount(); i++) tintControls(g.getChildAt(i));
-        }
+            @Override
+            public void onStartTrackingTouch(SeekBar s) { }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar s) {
+                if (letGo != null) letGo.run();
+            }
+        });
+        row(col, title).addView(bar, new LinearLayout.LayoutParams(0, -2, 2));
     }
 
     /** The donation section; left out of the Google Play build (see app/build.gradle). */
@@ -268,15 +207,29 @@ public class SettingsActivity extends Activity {
         col.addView(donate, dl);
     }
 
-    @Override
-    protected void onDestroy() {
-        super.onDestroy();
-        sounds.release();
-    }
-
     private void refresh() {
         BoxView.accent = prefs.accent();
         for (Runnable r : refreshers) r.run();
+    }
+
+    private void toggle(LinearLayout col, String title, int below, String key, Runnable turnedOn) {
+        Switch s = new Switch(this);
+        s.setText(title);
+        s.setTextColor(BoxView.TEXT);
+        s.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        s.setChecked(prefs.on(key));
+        s.setOnCheckedChangeListener((b, on) -> {
+            prefs.put(key, on);
+            if (on && turnedOn != null) turnedOn.run();
+        });
+        refreshers.add(() -> {
+            ColorStateList c = new ColorStateList(new int[][]{{android.R.attr.state_checked}, {}},
+                    new int[]{BoxView.accent, BoxView.MUTED});
+            s.setThumbTintList(c);
+            s.setTrackTintList(c); // Android fades the track itself
+        });
+        s.setPadding(0, dp(14), 0, dp(below));
+        col.addView(s);
     }
 
     private void heading(LinearLayout col, String s) {
@@ -316,7 +269,9 @@ public class SettingsActivity extends Activity {
         });
         refreshers.add(() -> {
             int v = prefs.get(key);
-            value.setText(fmt.apply(v));
+            String now = fmt.apply(v);
+            // only when it changed, or a screen reader could read every value out after any change
+            if (!now.contentEquals(value.getText())) value.setText(now);
             minus.setAlpha(v > min ? 1f : 0.3f);
             plus.setAlpha(v < max ? 1f : 0.3f);
         });
@@ -346,29 +301,6 @@ public class SettingsActivity extends Activity {
         col.addView(seg);
     }
 
-    private void volume(LinearLayout col) {
-        LinearLayout row = row(col, "Volume");
-        SeekBar bar = new SeekBar(this);
-        bar.setMax(100);
-        bar.setProgress(prefs.get(Prefs.VOLUME));
-        bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override
-            public void onProgressChanged(SeekBar s, int v, boolean user) {
-                if (user) prefs.put(Prefs.VOLUME, v);
-            }
-
-            @Override
-            public void onStartTrackingTouch(SeekBar s) { }
-
-            @Override
-            public void onStopTrackingTouch(SeekBar s) {
-                // with no tick or clock chosen, let the chime show how loud this is
-                if (!preview()) sounds.play(Sounds.CHIME_HOLD, prefs.gain());
-            }
-        });
-        row.addView(bar, new LinearLayout.LayoutParams(0, -2, 1.6f));
-    }
-
     /** Plays the chosen every-second sound; false, and silent, when that is the voice or off. */
     private boolean preview() {
         switch (prefs.str(Prefs.SECOND)) {
@@ -383,14 +315,14 @@ public class SettingsActivity extends Activity {
         TextView c = text(s, 14, BoxView.TEXT);
         c.setGravity(Gravity.CENTER);
         c.setPadding(dp(4), dp(10), dp(4), dp(10));
-        MainActivity.asButton(c);
+        asButton(c);
         return c;
     }
 
     private void select(TextView c, boolean on) {
         GradientDrawable bg = new GradientDrawable();
         bg.setCornerRadius(dp(12));
-        bg.setColor(on ? BoxView.accent : MainActivity.SURFACE);
+        bg.setColor(on ? BoxView.accent : BoxView.SURFACE);
         c.setBackground(bg);
         c.setTextColor(on ? BoxView.onAccent() : BoxView.TEXT);
         c.setSelected(on); // screen readers say "selected"
@@ -401,21 +333,9 @@ public class SettingsActivity extends Activity {
         b.setGravity(Gravity.CENTER);
         GradientDrawable bg = new GradientDrawable();
         bg.setShape(GradientDrawable.OVAL);
-        bg.setColor(MainActivity.SURFACE);
+        bg.setColor(BoxView.SURFACE);
         b.setBackground(bg);
-        MainActivity.asButton(b);
+        asButton(b);
         return b;
-    }
-
-    private TextView text(String s, float sp, int color) {
-        TextView t = new TextView(this);
-        t.setText(s);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
-        t.setTextColor(color);
-        return t;
-    }
-
-    private int dp(float v) {
-        return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()));
     }
 }

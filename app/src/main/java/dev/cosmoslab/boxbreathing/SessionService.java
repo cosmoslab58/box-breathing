@@ -23,12 +23,20 @@ public class SessionService extends Service {
 
     private PowerManager.WakeLock lock;
 
+    // Android kills an app that stops a foreground service before it is up, so a stop that comes
+    // too early (Start, then Pause at once) waits for onStartCommand. All on the main thread.
+    private static int starting;
+    private static boolean stopWhenUp;
+
     static void start(Context c) {
         c.startForegroundService(new Intent(c, SessionService.class));
+        starting++;
+        stopWhenUp = false;
     }
 
     static void stop(Context c) {
-        c.stopService(new Intent(c, SessionService.class));
+        if (starting > 0) stopWhenUp = true;
+        else c.stopService(new Intent(c, SessionService.class));
     }
 
     @Override
@@ -49,6 +57,11 @@ public class SessionService extends Service {
                 .setCategory(Notification.CATEGORY_STOPWATCH)
                 .build();
         startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
+        starting--;
+        if (stopWhenUp) {
+            if (starting == 0) stopSelf();
+            return START_NOT_STICKY;
+        }
         if (lock == null) {
             lock = getSystemService(PowerManager.class)
                     .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "boxbreathing:session");

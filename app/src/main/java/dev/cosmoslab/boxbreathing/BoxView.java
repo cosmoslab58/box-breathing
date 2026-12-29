@@ -15,19 +15,20 @@ import android.view.View;
  * for the current round. An inner square swells on the in-breath and shrinks on the out-breath.
  */
 final class BoxView extends View {
+    static final int BG = 0xFF0E1A22, SURFACE = 0xFF1A2B36;
     static final int TEXT = 0xFFE8F1F2, MUTED = 0xFF8AA1AA, TRACK = 0x33FFFFFF;
     /** The chosen accent color (Settings > Color); set from Prefs by whichever screen is showing. */
     static int accent = Prefs.DEFAULT_ACCENT;
 
     /** Whichever of dark or white text reads better on the accent. */
     static int onAccent() {
-        return contrast(accent, MainActivity.BG) >= contrast(accent, 0xFFFFFFFF) ? MainActivity.BG : 0xFFFFFFFF;
+        return contrast(accent, BG) >= contrast(accent, 0xFFFFFFFF) ? BG : 0xFFFFFFFF;
     }
 
     /** Lightens a color only as far as needed to be seen on the dark background. */
     static int visible(int color) {
         int c = color;
-        for (int i = 1; i <= 100 && contrast(c, MainActivity.BG) < 3; i++) c = mix(color, i / 100f);
+        for (int i = 1; i <= 100 && contrast(c, BG) < 3; i++) c = mix(color, i / 100f);
         return c;
     }
 
@@ -77,11 +78,8 @@ final class BoxView extends View {
         track.setColor(TRACK);
         track.setStrokeJoin(Paint.Join.ROUND);
         trail.set(track);
-        trail.setColor(accent);
         trail.setStrokeCap(Paint.Cap.ROUND);
         dot.setColor(0xFFFFFFFF);
-        fill.setColor(accent);
-        fill.setAlpha(36);
         label.setColor(TEXT);
         label.setTextAlign(Paint.Align.CENTER);
         label.setTextSize(sp(24));
