@@ -1,0 +1,2 @@
+* New in Settings: hide the buttons during a session, so only the square and the round stay on screen. Tap to bring them back.
+* New in Settings: pick any accent color.

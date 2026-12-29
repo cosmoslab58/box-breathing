@@ -1,6 +1,6 @@
 # Box Breathing
 
-A lightweight Android timer for box breathing and its relatives. The whole app is about **60 KB**
+A lightweight Android timer for box breathing and its relatives. The whole app is about **70 KB**
 (other breathing apps are 50 to 75 MB), out of the box it asks only for vibration, and it has no ads,
 accounts or network access. It is plain Java with no dependencies, and every sound is generated in code.
 
@@ -14,7 +14,8 @@ accounts or network access. It is plain Java with no dependencies, and every sou
   All sounds are synthesized in code by `Sounds.java`. Optional vibration on each phase change.
 - **Configurable:** each of the four phases (0 skips a hold), presets (Box 4·4·4·4, Long box 6·6·6·6,
   4-7-8, Coherent 5·5), session length in minutes (rounded up to whole rounds, or open-ended),
-  get-ready countdown, count up or down, volume.
+  get-ready countdown, count up or down, volume, any accent color. Optionally hide the buttons
+  during a session, so only the square and the round stay on screen; a tap brings them back.
 - **Screen off (optional):** turn on "Keep running with the screen off" and the ticks and cues carry
   on when the screen turns off or you switch apps. It shows a notification while a session runs
   (a foreground service; Android 13+ asks for notification permission when you turn it on).
