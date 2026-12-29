@@ -2,6 +2,7 @@ package dev.cosmoslab.boxbreathing;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.graphics.Color;
 
 /** Every user setting, with its default, in one place. */
 final class Prefs {
@@ -12,7 +13,8 @@ final class Prefs {
 
     static final String MINUTES = "minutes", LEAD = "lead", VOLUME = "volume";
     static final String COUNT = "count", SECOND = "second", CUE = "cue", VIBRATE = "vibrate";
-    static final String COLOR = "color";
+    /** The three color sliders. None saved = the default teal. */
+    static final String HUE = "hue", STRENGTH = "strength", BRIGHTNESS = "brightness";
     static final int DEFAULT_ACCENT = 0xFF6FD3C1; // teal
 
     private final SharedPreferences sp;
@@ -39,20 +41,30 @@ final class Prefs {
         });
     }
 
+    /** {hue 0..360, strength 0..100, brightness 0..100}: stored as is, so gray doesn't forget its hue. */
+    int[] color() {
+        float[] hsv = new float[3];
+        Color.colorToHSV(DEFAULT_ACCENT, hsv);
+        return new int[]{sp.getInt(HUE, Math.round(hsv[0])), sp.getInt(STRENGTH, Math.round(hsv[1] * 100)),
+                sp.getInt(BRIGHTNESS, Math.round(hsv[2] * 100))};
+    }
+
+    void putColor(int[] c) {
+        sp.edit().putInt(HUE, c[0]).putInt(STRENGTH, c[1]).putInt(BRIGHTNESS, c[2]).apply();
+    }
+
+    void resetColor() {
+        sp.edit().remove(HUE).remove(STRENGTH).remove(BRIGHTNESS).apply();
+    }
+
+    boolean customColor() {
+        return sp.contains(HUE);
+    }
+
     int accent() {
-        try {
-            return sp.getInt(COLOR, DEFAULT_ACCENT);
-        } catch (ClassCastException e) { // a test build stored the color's name
-            return DEFAULT_ACCENT;
-        }
-    }
-
-    void resetAccent() {
-        sp.edit().remove(COLOR).apply();
-    }
-
-    void putAccent(int argb) {
-        sp.edit().putInt(COLOR, argb | 0xFF000000).apply();
+        if (!customColor()) return DEFAULT_ACCENT;
+        int[] c = color();
+        return BoxView.visible(Color.HSVToColor(new float[]{c[0], c[1] / 100f, c[2] / 100f}));
     }
 
     boolean vibrate() {

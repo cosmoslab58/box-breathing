@@ -17,6 +17,8 @@ import android.os.Vibrator;
 import android.speech.tts.TextToSpeech;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.view.accessibility.AccessibilityManager;
@@ -50,7 +52,7 @@ public class MainActivity extends Activity {
     private BoxView box;
     private TextView stats, start, reset;
     private View top, buttons;
-    private int shownAccent; // the color the main screen is painted in
+    private boolean controlsHidden, swallowTouch;
     private final Runnable hideControls = () -> setControls(false);
 
     private State state = State.IDLE;
@@ -79,7 +81,7 @@ public class MainActivity extends Activity {
                     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
             ttsReady = true;
         });
-        BoxView.ACCENT = shownAccent = prefs.accent();
+        BoxView.accent = prefs.accent();
         setContentView(buildUi());
         if (!prefs.disclaimerAccepted()) {
             new AlertDialog.Builder(this)
@@ -140,23 +142,17 @@ public class MainActivity extends Activity {
         buttons.addView(gap, new LinearLayout.LayoutParams(dp(12), 1));
         buttons.addView(start, new LinearLayout.LayoutParams(0, dp(56), 2));
         root.addView(buttons);
-        // hidden buttons: a tap anywhere brings the hidden controls back for a few seconds
-        root.setOnClickListener(v -> showControlsBriefly());
-        box.setOnClickListener(v -> showControlsBriefly());
         return root;
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        // back from Settings with a new color: repaint in place, without disturbing a session
-        // (compare with what THIS screen drew: Settings has already updated BoxView.ACCENT)
-        if (shownAccent != prefs.accent()) {
-            BoxView.ACCENT = shownAccent = prefs.accent();
-            ((GradientDrawable) start.getBackground()).setColor(BoxView.ACCENT);
-            start.setTextColor(BoxView.onAccent());
-            box.invalidate();
-        }
+        // Settings may have changed the color
+        BoxView.accent = prefs.accent();
+        ((GradientDrawable) start.getBackground()).setColor(BoxView.accent);
+        start.setTextColor(BoxView.onAccent());
+        box.invalidate();
         // not when DONE: a session that ended with the screen off should still say "Well done"
         if (state == State.IDLE) loadConfig();
         // back from Settings: a paused session carries on unless its pattern or length was changed
@@ -295,14 +291,34 @@ public class MainActivity extends Activity {
     }
 
     private void showControlsBriefly() {
-        if (!hidingActive()) return;
         setControls(true);
         handler.removeCallbacks(hideControls);
-        handler.postDelayed(hideControls, 3000);
+        if (hidingActive()) handler.postDelayed(hideControls, 3000);
+    }
+
+    /** While the buttons are hidden, a tap only brings them back; it never presses the one under it. */
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent e) {
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            swallowTouch = controlsHidden;
+            if (controlsHidden) showControlsBriefly();
+        }
+        return swallowTouch || super.dispatchTouchEvent(e);
+    }
+
+    /** The same for a keyboard or a remote; volume and Back keep working as usual. */
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent e) {
+        if (controlsHidden && e.getAction() == KeyEvent.ACTION_DOWN && !e.isSystem()) {
+            showControlsBriefly();
+            return true;
+        }
+        return super.dispatchKeyEvent(e);
     }
 
     /** Fades the title bar and buttons; INVISIBLE, not GONE, so the square never moves. */
     private void setControls(boolean show) {
+        controlsHidden = !show; // from the start of the fade, so a half-faded button can't be pressed
         for (View v : new View[]{top, buttons}) {
             v.animate().cancel();
             if (show) {
@@ -467,7 +483,7 @@ public class MainActivity extends Activity {
         b.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
         GradientDrawable bg = new GradientDrawable();
         bg.setCornerRadius(dp(28));
-        bg.setColor(primary ? BoxView.ACCENT : SURFACE);
+        bg.setColor(primary ? BoxView.accent : SURFACE);
         b.setBackground(bg);
         asButton(b);
         return b;

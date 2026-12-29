@@ -16,13 +16,38 @@ import android.view.View;
  */
 final class BoxView extends View {
     static final int TEXT = 0xFFE8F1F2, MUTED = 0xFF8AA1AA, TRACK = 0x33FFFFFF;
-    /** The chosen accent color (Settings > Color); set from Prefs when a screen opens. */
-    static int ACCENT = Prefs.DEFAULT_ACCENT;
+    /** The chosen accent color (Settings > Color); set from Prefs by whichever screen is showing. */
+    static int accent = Prefs.DEFAULT_ACCENT;
 
-    /** Dark text on a light accent, white on a dark one. */
+    /** Whichever of dark or white text reads better on the accent. */
     static int onAccent() {
-        double l = 0.2126 * lin(ACCENT >> 16) + 0.7152 * lin(ACCENT >> 8) + 0.0722 * lin(ACCENT);
-        return l > 0.3 ? MainActivity.BG : 0xFFFFFFFF;
+        return contrast(accent, MainActivity.BG) >= contrast(accent, 0xFFFFFFFF) ? MainActivity.BG : 0xFFFFFFFF;
+    }
+
+    /** Lightens a color only as far as needed to be seen on the dark background. */
+    static int visible(int color) {
+        int c = color;
+        for (int i = 1; i <= 100 && contrast(c, MainActivity.BG) < 3; i++) c = mix(color, i / 100f);
+        return c;
+    }
+
+    private static int mix(int c, float white) {
+        int out = 0xFF;
+        for (int shift = 16; shift >= 0; shift -= 8) {
+            int v = (c >> shift) & 0xFF;
+            out = out << 8 | Math.round(v + (255 - v) * white);
+        }
+        return out;
+    }
+
+    /** WCAG contrast ratio, 1 to 21. */
+    private static double contrast(int a, int b) {
+        double x = luminance(a) + 0.05, y = luminance(b) + 0.05;
+        return Math.max(x, y) / Math.min(x, y);
+    }
+
+    private static double luminance(int c) {
+        return 0.2126 * lin(c >> 16) + 0.7152 * lin(c >> 8) + 0.0722 * lin(c);
     }
 
     private static double lin(int c) {
@@ -52,10 +77,10 @@ final class BoxView extends View {
         track.setColor(TRACK);
         track.setStrokeJoin(Paint.Join.ROUND);
         trail.set(track);
-        trail.setColor(ACCENT);
+        trail.setColor(accent);
         trail.setStrokeCap(Paint.Cap.ROUND);
         dot.setColor(0xFFFFFFFF);
-        fill.setColor(ACCENT);
+        fill.setColor(accent);
         fill.setAlpha(36);
         label.setColor(TEXT);
         label.setTextAlign(Paint.Align.CENTER);
@@ -92,8 +117,8 @@ final class BoxView extends View {
 
     @Override
     protected void onDraw(Canvas c) {
-        trail.setColor(ACCENT);
-        fill.setColor(ACCENT);
+        trail.setColor(accent);
+        fill.setColor(accent);
         fill.setAlpha(36);
         float w = getWidth(), h = getHeight();
         float size = Math.min(w, h) - 2 * dp(40);
@@ -134,7 +159,7 @@ final class BoxView extends View {
         float[][] at = {{l - gap, cy, -90}, {cx, t - gap + dp(5), 0}, {r + gap, cy, 90}, {cx, b + gap + dp(5), 0}};
         for (int i = 0; i < 4; i++) {
             if (durations[i] == 0) continue; // a skipped hold
-            side.setColor(i == phase ? ACCENT : MUTED);
+            side.setColor(i == phase ? accent : MUTED);
             c.save();
             c.rotate(at[i][2], at[i][0], at[i][1]);
             float base = at[i][2] == 0 ? at[i][1] : at[i][1] + dp(5);

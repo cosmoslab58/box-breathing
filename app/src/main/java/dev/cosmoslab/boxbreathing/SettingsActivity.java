@@ -6,8 +6,11 @@ import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
+import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
 import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Build;
@@ -44,7 +47,6 @@ public class SettingsActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
         setVolumeControlStream(AudioManager.STREAM_MUSIC);
         prefs = new Prefs(this);
-        BoxView.ACCENT = prefs.accent();
         sounds = new Sounds(this);
 
         ScrollView scroll = new ScrollView(this);
@@ -161,99 +163,87 @@ public class SettingsActivity extends Activity {
         if (!BuildConfig.PLAY) addSupport(col);
 
         setContentView(scroll);
-        tintControls(col);
+        refreshers.add(() -> tintControls(col));
         refresh();
-        // reopened after a color pick: stay where the color row is, not back at the top
-        int y = getIntent().getIntExtra("scrollY", 0);
-        if (y > 0) scroll.post(() -> scroll.scrollTo(0, y));
     }
 
-    /**
-     * Hue, Strength and Brightness sliders. The thumbs take the new color as you drag; letting go
-     * saves it and reopens Settings so every control repaints. Reset goes back to teal.
-     */
+    /** Hue, Strength and Brightness, repainting the screen as they move, and Reset for the default teal. */
     private void colors(LinearLayout col) {
-        float[] hsv = new float[3];
-        android.graphics.Color.colorToHSV(BoxView.ACCENT, hsv);
-        List<SeekBar> bars = new ArrayList<>();
-        Runnable live = () -> {
-            ColorStateList c = ColorStateList.valueOf(android.graphics.Color.HSVToColor(hsv));
-            for (SeekBar b : bars) b.setThumbTintList(c);
-        };
-        Runnable save = () -> pick(android.graphics.Color.HSVToColor(hsv), col);
         int[] rainbow = new int[7];
-        for (int i = 0; i < 7; i++) rainbow[i] = android.graphics.Color.HSVToColor(new float[]{i * 60f, 1f, 1f});
-        bars.add(slider(col, "Hue", 360, Math.round(hsv[0]), rainbow, v -> { hsv[0] = v; live.run(); }, save));
-        bars.add(slider(col, "Strength", 100, Math.round(hsv[1] * 100), null, v -> { hsv[1] = v / 100f; live.run(); }, save));
-        // never fully dark: the square has to show on the dark background
-        bars.add(slider(col, "Brightness", 75, Math.round(hsv[2] * 100) - 25, null, v -> { hsv[2] = (v + 25) / 100f; live.run(); }, save));
+        for (int i = 0; i < 7; i++) rainbow[i] = Color.HSVToColor(new float[]{i * 60f, 1f, 1f});
+        SeekBar[] bars = {slider(col, "Hue", 360, rainbow), slider(col, "Strength", 100, null),
+                slider(col, "Brightness", 100, null)};
+        SeekBar.OnSeekBarChangeListener moved = new SeekBar.OnSeekBarChangeListener() {
+            // saved on every move, not on letting go: keys and screen readers never "let go"
+            @Override
+            public void onProgressChanged(SeekBar s, int v, boolean user) {
+                if (!user) return;
+                prefs.putColor(new int[]{bars[0].getProgress(), bars[1].getProgress(), bars[2].getProgress()});
+                refresh();
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar s) {
+            }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar s) {
+            }
+        };
+        Runnable place = () -> {
+            int[] c = prefs.color();
+            for (int i = 0; i < 3; i++) bars[i].setProgress(c[i]);
+        };
+        place.run();
+        for (SeekBar b : bars) b.setOnSeekBarChangeListener(moved);
 
         TextView reset = chip("Reset");
+        reset.setContentDescription("Reset color");
         select(reset, false);
-        boolean custom = BoxView.ACCENT != Prefs.DEFAULT_ACCENT;
-        reset.setEnabled(custom);
-        reset.setAlpha(custom ? 1f : 0.4f);
         reset.setOnClickListener(v -> {
-            prefs.resetAccent();
-            getIntent().putExtra("scrollY", ((View) col.getParent()).getScrollY());
-            recreate();
+            prefs.resetColor();
+            place.run();
+            refresh();
         });
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(96), dp(40));
+        refreshers.add(() -> {
+            reset.setEnabled(prefs.customColor());
+            reset.setAlpha(prefs.customColor() ? 1f : 0.4f);
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(96), dp(44));
         lp.topMargin = dp(8);
         col.addView(reset, lp);
     }
 
-    private SeekBar slider(LinearLayout col, String title, int max, int value, int[] track,
-                        java.util.function.IntConsumer onMove, Runnable onDone) {
-        TextView t = text(title, 14, BoxView.MUTED);
-        t.setPadding(0, dp(8), 0, 0);
-        col.addView(t);
+    /** track = colors to show along the bar instead of the usual progress line, or null. */
+    private SeekBar slider(LinearLayout col, String title, int max, int[] track) {
+        LinearLayout row = row(col, title);
         SeekBar bar = new SeekBar(this);
         bar.setMax(max);
-        bar.setProgress(Math.max(0, Math.min(max, value)));
         bar.setContentDescription(title);
-        if (track != null) { // the hue bar shows the rainbow instead of the accent
+        if (track != null) {
             GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, track);
-            g.setCornerRadius(dp(4));
-            g.setSize(0, dp(8));
-            bar.setProgressDrawable(g);
+            g.setCornerRadius(dp(2));
+            LayerDrawable line = new LayerDrawable(new Drawable[]{g}); // a thin line, like the other sliders
+            line.setLayerHeight(0, dp(4));
+            line.setLayerGravity(0, Gravity.CENTER_VERTICAL | Gravity.FILL_HORIZONTAL);
+            bar.setProgressDrawable(line);
+            bar.setSplitTrack(false);
             bar.setTag("rainbow");
         }
-        bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override
-            public void onProgressChanged(SeekBar s, int v, boolean user) {
-                if (user) onMove.accept(v);
-            }
-
-            @Override
-            public void onStartTrackingTouch(SeekBar s) {}
-
-            @Override
-            public void onStopTrackingTouch(SeekBar s) {
-                onDone.run();
-            }
-        });
-        col.addView(bar, new LinearLayout.LayoutParams(-1, dp(40)));
+        row.addView(bar, new LinearLayout.LayoutParams(0, -2, 2));
         return bar;
-    }
-
-    private void pick(int color, LinearLayout col) {
-        if (color == BoxView.ACCENT) return;
-        prefs.putAccent(color);
-        getIntent().putExtra("scrollY", ((View) col.getParent()).getScrollY());
-        recreate();
     }
 
     /** Switches and the volume slider follow the chosen color, not the theme's fixed one. */
     private void tintControls(View v) {
-        ColorStateList on = new ColorStateList(new int[][]{{android.R.attr.state_checked}, {}},
-                new int[]{BoxView.ACCENT, BoxView.MUTED});
         if (v instanceof Switch s) {
-            s.setThumbTintList(on);
-            s.setTrackTintList(on);
+            ColorStateList c = new ColorStateList(new int[][]{{android.R.attr.state_checked}, {}},
+                    new int[]{BoxView.accent, BoxView.MUTED});
+            s.setThumbTintList(c);
+            s.setTrackTintList(c); // Android fades the track itself
         } else if (v instanceof SeekBar b) {
-            if (!"rainbow".equals(b.getTag())) b.setProgressTintList(ColorStateList.valueOf(BoxView.ACCENT));
-            b.setThumbTintList(ColorStateList.valueOf(BoxView.ACCENT));
+            if (!"rainbow".equals(b.getTag())) b.setProgressTintList(ColorStateList.valueOf(BoxView.accent));
+            b.setThumbTintList(ColorStateList.valueOf(BoxView.accent));
         } else if (v instanceof android.view.ViewGroup g) {
             for (int i = 0; i < g.getChildCount(); i++) tintControls(g.getChildAt(i));
         }
@@ -285,11 +275,13 @@ public class SettingsActivity extends Activity {
     }
 
     private void refresh() {
+        BoxView.accent = prefs.accent();
         for (Runnable r : refreshers) r.run();
     }
 
     private void heading(LinearLayout col, String s) {
-        TextView h = text(s, 15, BoxView.ACCENT);
+        TextView h = text(s, 15, BoxView.TEXT);
+        refreshers.add(() -> h.setTextColor(BoxView.accent));
         h.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         h.setPadding(0, dp(28), 0, dp(10));
         col.addView(h);
@@ -398,7 +390,7 @@ public class SettingsActivity extends Activity {
     private void select(TextView c, boolean on) {
         GradientDrawable bg = new GradientDrawable();
         bg.setCornerRadius(dp(12));
-        bg.setColor(on ? BoxView.ACCENT : MainActivity.SURFACE);
+        bg.setColor(on ? BoxView.accent : MainActivity.SURFACE);
         c.setBackground(bg);
         c.setTextColor(on ? BoxView.onAccent() : BoxView.TEXT);
         c.setSelected(on); // screen readers say "selected"
