@@ -138,7 +138,7 @@ public class MainActivity extends Activity {
         buttons.addView(gap, new LinearLayout.LayoutParams(dp(12), 1));
         buttons.addView(start, new LinearLayout.LayoutParams(0, dp(56), 2));
         root.addView(buttons);
-        // zen mode: a tap anywhere brings the hidden controls back for a few seconds
+        // hidden buttons: a tap anywhere brings the hidden controls back for a few seconds
         root.setOnClickListener(v -> showControlsBriefly());
         box.setOnClickListener(v -> showControlsBriefly());
         return root;
@@ -272,20 +272,20 @@ public class MainActivity extends Activity {
         reset.setEnabled(active);
         reset.setAlpha(active ? 1f : 0.4f);
         handler.removeCallbacks(hideControls);
-        if (zenActive()) handler.postDelayed(hideControls, 1500);
+        if (hidingActive()) handler.postDelayed(hideControls, 1500);
         else setControls(true);
     }
 
-    // ---- zen mode ----
+    // ---- hide buttons during a session ----
 
-    /** Zen mode applies only while a session runs, and never with a screen reader (hidden buttons can't be found). */
-    private boolean zenActive() {
+    /** Hiding applies only while a session runs, and never with a screen reader (hidden buttons can't be found). */
+    private boolean hidingActive() {
         AccessibilityManager am = getSystemService(AccessibilityManager.class);
-        return state == State.RUNNING && prefs.zen() && (am == null || !am.isTouchExplorationEnabled());
+        return state == State.RUNNING && prefs.hideButtons() && (am == null || !am.isTouchExplorationEnabled());
     }
 
     private void showControlsBriefly() {
-        if (!zenActive()) return;
+        if (!hidingActive()) return;
         setControls(true);
         handler.removeCallbacks(hideControls);
         handler.postDelayed(hideControls, 3000);

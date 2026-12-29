@@ -62,13 +62,13 @@ final class Prefs {
         sp.edit().putBoolean("background", v).apply();
     }
 
-    /** Zen mode: during a session hide everything but the square and the round line. Off by default. */
-    boolean zen() {
-        return sp.getBoolean("zen", false);
+    /** During a session hide everything but the square and the round line. Off by default. */
+    boolean hideButtons() {
+        return sp.getBoolean("hide_buttons", false);
     }
 
-    void putZen(boolean v) {
-        sp.edit().putBoolean("zen", v).apply();
+    void putHideButtons(boolean v) {
+        sp.edit().putBoolean("hide_buttons", v).apply();
     }
 
     static final String DISCLAIMER = "Box Breathing is a breathing timer for general relaxation. "
