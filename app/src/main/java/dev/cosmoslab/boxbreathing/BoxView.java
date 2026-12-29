@@ -19,6 +19,17 @@ final class BoxView extends View {
     /** The chosen accent color (Settings > Color); set from Prefs when a screen opens. */
     static int ACCENT = Prefs.COLORS[0];
 
+    /** Dark text on a light accent, white on a dark one. */
+    static int onAccent() {
+        double l = 0.2126 * lin(ACCENT >> 16) + 0.7152 * lin(ACCENT >> 8) + 0.0722 * lin(ACCENT);
+        return l > 0.3 ? MainActivity.BG : 0xFFFFFFFF;
+    }
+
+    private static double lin(int c) {
+        double v = (c & 0xFF) / 255.0;
+        return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    }
+
     private final Paint track = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint trail = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint dot = new Paint(Paint.ANTI_ALIAS_FLAG);

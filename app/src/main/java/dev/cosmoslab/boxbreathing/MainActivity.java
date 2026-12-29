@@ -50,6 +50,7 @@ public class MainActivity extends Activity {
     private BoxView box;
     private TextView stats, start, reset;
     private View top, buttons;
+    private int shownAccent; // the color the main screen is painted in
     private final Runnable hideControls = () -> setControls(false);
 
     private State state = State.IDLE;
@@ -78,7 +79,7 @@ public class MainActivity extends Activity {
                     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
             ttsReady = true;
         });
-        BoxView.ACCENT = prefs.accent();
+        BoxView.ACCENT = shownAccent = prefs.accent();
         setContentView(buildUi());
         if (!prefs.disclaimerAccepted()) {
             new AlertDialog.Builder(this)
@@ -149,9 +150,11 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         // back from Settings with a new color: repaint in place, without disturbing a session
-        if (BoxView.ACCENT != prefs.accent()) {
-            BoxView.ACCENT = prefs.accent();
+        // (compare with what THIS screen drew: Settings has already updated BoxView.ACCENT)
+        if (shownAccent != prefs.accent()) {
+            BoxView.ACCENT = shownAccent = prefs.accent();
             ((GradientDrawable) start.getBackground()).setColor(BoxView.ACCENT);
+            start.setTextColor(BoxView.onAccent());
             box.invalidate();
         }
         // not when DONE: a session that ended with the screen off should still say "Well done"
@@ -458,7 +461,7 @@ public class MainActivity extends Activity {
     }
 
     private TextView button(String s, boolean primary) {
-        TextView b = text(s, 17, primary ? BG : BoxView.TEXT);
+        TextView b = text(s, 17, primary ? BoxView.onAccent() : BoxView.TEXT);
         b.setGravity(Gravity.CENTER);
         b.setAllCaps(false);
         b.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));

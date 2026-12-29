@@ -168,33 +168,90 @@ public class SettingsActivity extends Activity {
         if (y > 0) scroll.post(() -> scroll.scrollTo(0, y));
     }
 
-    /** A row of round swatches; picking one reopens Settings so every control takes the new color. */
+    /**
+     * Quick-pick swatches, then Hue / Strength / Brightness sliders for any other color.
+     * The preview moves live; letting go saves and reopens Settings so every control repaints.
+     */
     private void colors(LinearLayout col) {
         LinearLayout row = new LinearLayout(this);
         row.setPadding(0, dp(4), 0, dp(4));
         for (int i = 0; i < Prefs.COLORS.length; i++) {
-            String name = Prefs.COLOR_NAMES[i];
-            boolean on = Prefs.COLORS[i] == BoxView.ACCENT;
-            View sw = new View(this);
-            GradientDrawable d = new GradientDrawable();
-            d.setShape(GradientDrawable.OVAL);
-            d.setColor(Prefs.COLORS[i]);
-            if (on) d.setStroke(dp(3), BoxView.TEXT);
-            sw.setBackground(d);
-            sw.setContentDescription(name);
+            int c = Prefs.COLORS[i];
+            boolean on = c == BoxView.ACCENT;
+            View sw = swatch(c, on);
+            sw.setContentDescription(Prefs.COLOR_NAMES[i]);
             MainActivity.asButton(sw);
             sw.setSelected(on); // screen readers say "selected"
-            sw.setOnClickListener(v -> {
-                if (Prefs.COLORS[java.util.Arrays.asList(Prefs.COLOR_NAMES).indexOf(name)] == BoxView.ACCENT) return;
-                prefs.put(Prefs.COLOR, name);
-                getIntent().putExtra("scrollY", ((View) col.getParent()).getScrollY());
-                recreate();
-            });
+            sw.setOnClickListener(v -> pick(c, col));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(40), dp(40));
             if (i > 0) lp.leftMargin = dp(12);
             row.addView(sw, lp);
         }
         col.addView(row);
+
+        float[] hsv = new float[3];
+        android.graphics.Color.colorToHSV(BoxView.ACCENT, hsv);
+        LinearLayout head = row(col, "Any color");
+        View preview = swatch(BoxView.ACCENT, false);
+        preview.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        head.addView(preview, new LinearLayout.LayoutParams(dp(32), dp(32)));
+        Runnable live = () -> ((GradientDrawable) preview.getBackground()).setColor(android.graphics.Color.HSVToColor(hsv));
+        int[] rainbow = new int[7];
+        for (int i = 0; i < 7; i++) rainbow[i] = android.graphics.Color.HSVToColor(new float[]{i * 60f, 1f, 1f});
+        slider(col, "Hue", 360, Math.round(hsv[0]), rainbow, v -> { hsv[0] = v; live.run(); }, () -> pick(android.graphics.Color.HSVToColor(hsv), col));
+        slider(col, "Strength", 100, Math.round(hsv[1] * 100), null, v -> { hsv[1] = v / 100f; live.run(); }, () -> pick(android.graphics.Color.HSVToColor(hsv), col));
+        // never fully dark: the square has to show on the dark background
+        slider(col, "Brightness", 75, Math.round(hsv[2] * 100) - 25, null, v -> { hsv[2] = (v + 25) / 100f; live.run(); }, () -> pick(android.graphics.Color.HSVToColor(hsv), col));
+    }
+
+    private View swatch(int color, boolean ring) {
+        View sw = new View(this);
+        GradientDrawable d = new GradientDrawable();
+        d.setShape(GradientDrawable.OVAL);
+        d.setColor(color);
+        if (ring) d.setStroke(dp(3), BoxView.TEXT);
+        sw.setBackground(d);
+        return sw;
+    }
+
+    private void slider(LinearLayout col, String title, int max, int value, int[] track,
+                        java.util.function.IntConsumer onMove, Runnable onDone) {
+        TextView t = text(title, 14, BoxView.MUTED);
+        t.setPadding(0, dp(8), 0, 0);
+        col.addView(t);
+        SeekBar bar = new SeekBar(this);
+        bar.setMax(max);
+        bar.setProgress(Math.max(0, Math.min(max, value)));
+        bar.setContentDescription(title);
+        if (track != null) { // the hue bar shows the rainbow instead of the accent
+            GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, track);
+            g.setCornerRadius(dp(4));
+            g.setSize(0, dp(8));
+            bar.setProgressDrawable(g);
+            bar.setTag("rainbow");
+        }
+        bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar s, int v, boolean user) {
+                if (user) onMove.accept(v);
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar s) {}
+
+            @Override
+            public void onStopTrackingTouch(SeekBar s) {
+                onDone.run();
+            }
+        });
+        col.addView(bar, new LinearLayout.LayoutParams(-1, dp(40)));
+    }
+
+    private void pick(int color, LinearLayout col) {
+        if (color == BoxView.ACCENT) return;
+        prefs.putAccent(color);
+        getIntent().putExtra("scrollY", ((View) col.getParent()).getScrollY());
+        recreate();
     }
 
     /** Switches and the volume slider follow the chosen color, not the theme's fixed one. */
@@ -205,8 +262,8 @@ public class SettingsActivity extends Activity {
             s.setThumbTintList(on);
             s.setTrackTintList(on);
         } else if (v instanceof SeekBar b) {
+            if (!"rainbow".equals(b.getTag())) b.setProgressTintList(ColorStateList.valueOf(BoxView.ACCENT));
             b.setThumbTintList(ColorStateList.valueOf(BoxView.ACCENT));
-            b.setProgressTintList(ColorStateList.valueOf(BoxView.ACCENT));
         } else if (v instanceof android.view.ViewGroup g) {
             for (int i = 0; i < g.getChildCount(); i++) tintControls(g.getChildAt(i));
         }
@@ -353,7 +410,7 @@ public class SettingsActivity extends Activity {
         bg.setCornerRadius(dp(12));
         bg.setColor(on ? BoxView.ACCENT : MainActivity.SURFACE);
         c.setBackground(bg);
-        c.setTextColor(on ? MainActivity.BG : BoxView.TEXT);
+        c.setTextColor(on ? BoxView.onAccent() : BoxView.TEXT);
         c.setSelected(on); // screen readers say "selected"
     }
 

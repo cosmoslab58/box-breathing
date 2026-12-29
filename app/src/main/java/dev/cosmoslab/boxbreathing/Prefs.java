@@ -13,7 +13,7 @@ final class Prefs {
     static final String MINUTES = "minutes", LEAD = "lead", VOLUME = "volume";
     static final String COUNT = "count", SECOND = "second", CUE = "cue", VIBRATE = "vibrate";
     static final String COLOR = "color";
-    /** Accent colors, all light enough for the dark button text. The first is the default. */
+    /** Quick picks in Settings > Color; any other color can be mixed there. The first is the default. */
     static final String[] COLOR_NAMES = {"Teal", "Blue", "Purple", "Pink", "Orange", "Green"};
     static final int[] COLORS = {0xFF6FD3C1, 0xFF7DB7F2, 0xFFB3A4F6, 0xFFF4A3BD, 0xFFF5B77A, 0xFF9BD58C};
 
@@ -42,8 +42,15 @@ final class Prefs {
     }
 
     int accent() {
-        int i = java.util.Arrays.asList(COLOR_NAMES).indexOf(sp.getString(COLOR, COLOR_NAMES[0]));
-        return COLORS[Math.max(i, 0)];
+        try {
+            return sp.getInt(COLOR, COLORS[0]);
+        } catch (ClassCastException e) { // a test build stored the color's name
+            return COLORS[0];
+        }
+    }
+
+    void putAccent(int argb) {
+        sp.edit().putInt(COLOR, argb | 0xFF000000).apply();
     }
 
     boolean vibrate() {
