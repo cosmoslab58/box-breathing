@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.res.ColorStateList;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.media.AudioManager;
@@ -43,6 +44,7 @@ public class SettingsActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
         setVolumeControlStream(AudioManager.STREAM_MUSIC);
         prefs = new Prefs(this);
+        BoxView.ACCENT = prefs.accent();
         sounds = new Sounds(this);
 
         ScrollView scroll = new ScrollView(this);
@@ -148,6 +150,9 @@ public class SettingsActivity extends Activity {
         note.setPadding(0, dp(8), 0, 0);
         col.addView(note);
 
+        heading(col, "Color");
+        colors(col);
+
         heading(col, "Safety");
         TextView safety = text(Prefs.DISCLAIMER, 13, BoxView.MUTED);
         safety.setLineSpacing(0, 1.15f);
@@ -156,7 +161,55 @@ public class SettingsActivity extends Activity {
         if (!BuildConfig.PLAY) addSupport(col);
 
         setContentView(scroll);
+        tintControls(col);
         refresh();
+        // reopened after a color pick: stay where the color row is, not back at the top
+        int y = getIntent().getIntExtra("scrollY", 0);
+        if (y > 0) scroll.post(() -> scroll.scrollTo(0, y));
+    }
+
+    /** A row of round swatches; picking one reopens Settings so every control takes the new color. */
+    private void colors(LinearLayout col) {
+        LinearLayout row = new LinearLayout(this);
+        row.setPadding(0, dp(4), 0, dp(4));
+        for (int i = 0; i < Prefs.COLORS.length; i++) {
+            String name = Prefs.COLOR_NAMES[i];
+            boolean on = Prefs.COLORS[i] == BoxView.ACCENT;
+            View sw = new View(this);
+            GradientDrawable d = new GradientDrawable();
+            d.setShape(GradientDrawable.OVAL);
+            d.setColor(Prefs.COLORS[i]);
+            if (on) d.setStroke(dp(3), BoxView.TEXT);
+            sw.setBackground(d);
+            sw.setContentDescription(name);
+            MainActivity.asButton(sw);
+            sw.setSelected(on); // screen readers say "selected"
+            sw.setOnClickListener(v -> {
+                if (Prefs.COLORS[java.util.Arrays.asList(Prefs.COLOR_NAMES).indexOf(name)] == BoxView.ACCENT) return;
+                prefs.put(Prefs.COLOR, name);
+                getIntent().putExtra("scrollY", ((View) col.getParent()).getScrollY());
+                recreate();
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(40), dp(40));
+            if (i > 0) lp.leftMargin = dp(12);
+            row.addView(sw, lp);
+        }
+        col.addView(row);
+    }
+
+    /** Switches and the volume slider follow the chosen color, not the theme's fixed one. */
+    private void tintControls(View v) {
+        ColorStateList on = new ColorStateList(new int[][]{{android.R.attr.state_checked}, {}},
+                new int[]{BoxView.ACCENT, BoxView.MUTED});
+        if (v instanceof Switch s) {
+            s.setThumbTintList(on);
+            s.setTrackTintList(on);
+        } else if (v instanceof SeekBar b) {
+            b.setThumbTintList(ColorStateList.valueOf(BoxView.ACCENT));
+            b.setProgressTintList(ColorStateList.valueOf(BoxView.ACCENT));
+        } else if (v instanceof android.view.ViewGroup g) {
+            for (int i = 0; i < g.getChildCount(); i++) tintControls(g.getChildAt(i));
+        }
     }
 
     /** The donation section; left out of the Google Play build (see app/build.gradle). */

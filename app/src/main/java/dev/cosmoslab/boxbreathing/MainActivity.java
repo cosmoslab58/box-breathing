@@ -78,6 +78,7 @@ public class MainActivity extends Activity {
                     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
             ttsReady = true;
         });
+        BoxView.ACCENT = prefs.accent();
         setContentView(buildUi());
         if (!prefs.disclaimerAccepted()) {
             new AlertDialog.Builder(this)
@@ -147,6 +148,12 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        // back from Settings with a new color: repaint in place, without disturbing a session
+        if (BoxView.ACCENT != prefs.accent()) {
+            BoxView.ACCENT = prefs.accent();
+            ((GradientDrawable) start.getBackground()).setColor(BoxView.ACCENT);
+            box.invalidate();
+        }
         // not when DONE: a session that ended with the screen off should still say "Well done"
         if (state == State.IDLE) loadConfig();
         // back from Settings: a paused session carries on unless its pattern or length was changed

@@ -12,6 +12,10 @@ final class Prefs {
 
     static final String MINUTES = "minutes", LEAD = "lead", VOLUME = "volume";
     static final String COUNT = "count", SECOND = "second", CUE = "cue", VIBRATE = "vibrate";
+    static final String COLOR = "color";
+    /** Accent colors, all light enough for the dark button text. The first is the default. */
+    static final String[] COLOR_NAMES = {"Teal", "Blue", "Purple", "Pink", "Orange", "Green"};
+    static final int[] COLORS = {0xFF6FD3C1, 0xFF7DB7F2, 0xFFB3A4F6, 0xFFF4A3BD, 0xFFF5B77A, 0xFF9BD58C};
 
     private final SharedPreferences sp;
 
@@ -35,6 +39,11 @@ final class Prefs {
             case CUE -> "off";
             default -> "";
         });
+    }
+
+    int accent() {
+        int i = java.util.Arrays.asList(COLOR_NAMES).indexOf(sp.getString(COLOR, COLOR_NAMES[0]));
+        return COLORS[Math.max(i, 0)];
     }
 
     boolean vibrate() {

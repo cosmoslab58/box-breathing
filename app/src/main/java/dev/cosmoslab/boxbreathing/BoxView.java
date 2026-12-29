@@ -15,7 +15,9 @@ import android.view.View;
  * for the current round. An inner square swells on the in-breath and shrinks on the out-breath.
  */
 final class BoxView extends View {
-    static final int ACCENT = 0xFF6FD3C1, TEXT = 0xFFE8F1F2, MUTED = 0xFF8AA1AA, TRACK = 0x33FFFFFF;
+    static final int TEXT = 0xFFE8F1F2, MUTED = 0xFF8AA1AA, TRACK = 0x33FFFFFF;
+    /** The chosen accent color (Settings > Color); set from Prefs when a screen opens. */
+    static int ACCENT = Prefs.COLORS[0];
 
     private final Paint track = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint trail = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -79,6 +81,9 @@ final class BoxView extends View {
 
     @Override
     protected void onDraw(Canvas c) {
+        trail.setColor(ACCENT);
+        fill.setColor(ACCENT);
+        fill.setAlpha(36);
         float w = getWidth(), h = getHeight();
         float size = Math.min(w, h) - 2 * dp(40);
         float l = (w - size) / 2, t = (h - size) / 2, r = l + size, b = t + size;
