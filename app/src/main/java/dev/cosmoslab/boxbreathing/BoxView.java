@@ -17,7 +17,7 @@ import android.view.View;
 final class BoxView extends View {
     static final int TEXT = 0xFFE8F1F2, MUTED = 0xFF8AA1AA, TRACK = 0x33FFFFFF;
     /** The chosen accent color (Settings > Color); set from Prefs when a screen opens. */
-    static int ACCENT = Prefs.COLORS[0];
+    static int ACCENT = Prefs.DEFAULT_ACCENT;
 
     /** Dark text on a light accent, white on a dark one. */
     static int onAccent() {
