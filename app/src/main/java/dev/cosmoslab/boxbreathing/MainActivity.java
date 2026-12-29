@@ -364,12 +364,12 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** The every-second sound; accent marks the change to a new phase, with the buzz: tick tick tick TOCK. */
+    /** The every-second sound; accent marks the change to a new phase, with the buzz: tock tock tock TICK. */
     private void second(int n, boolean accent) {
         float g = prefs.gain();
         switch (prefs.str(Prefs.SECOND)) {
             case "tick" -> sounds.play(accent ? Sounds.TICK_ACCENT : Sounds.TICK, g);
-            case "beep" -> sounds.play(accent ? Sounds.CLOCK_TOCK : Sounds.CLOCK, g); // the name it was first saved under
+            case "beep" -> sounds.play(accent ? Sounds.CLOCK_TICK : Sounds.CLOCK, g); // the name it was first saved under
             case "voice" -> say(String.valueOf(n));
             default -> { }
         }
