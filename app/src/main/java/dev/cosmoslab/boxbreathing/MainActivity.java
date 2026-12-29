@@ -19,6 +19,7 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
+import android.view.accessibility.AccessibilityManager;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.Button;
 import android.widget.ImageView;
@@ -48,6 +49,8 @@ public class MainActivity extends Activity {
 
     private BoxView box;
     private TextView stats, start, reset;
+    private View top, buttons;
+    private final Runnable hideControls = () -> setControls(false);
 
     private State state = State.IDLE;
     private int[] secs;
@@ -98,6 +101,7 @@ public class MainActivity extends Activity {
         });
 
         LinearLayout top = new LinearLayout(this);
+        this.top = top;
         top.setGravity(Gravity.CENTER_VERTICAL);
         top.setPadding(dp(20), dp(12), dp(8), 0);
         top.addView(text("Box Breathing", 22, BoxView.TEXT), new LinearLayout.LayoutParams(0, -2, 1));
@@ -122,6 +126,7 @@ public class MainActivity extends Activity {
         root.addView(stats, new LinearLayout.LayoutParams(-1, -2));
 
         LinearLayout buttons = new LinearLayout(this);
+        this.buttons = buttons;
         buttons.setPadding(dp(20), dp(16), dp(20), dp(24));
         reset = button("Reset", false);
         reset.setOnClickListener(v -> stop());
@@ -133,6 +138,9 @@ public class MainActivity extends Activity {
         buttons.addView(gap, new LinearLayout.LayoutParams(dp(12), 1));
         buttons.addView(start, new LinearLayout.LayoutParams(0, dp(56), 2));
         root.addView(buttons);
+        // zen mode: a tap anywhere brings the hidden controls back for a few seconds
+        root.setOnClickListener(v -> showControlsBriefly());
+        box.setOnClickListener(v -> showControlsBriefly());
         return root;
     }
 
@@ -263,6 +271,37 @@ public class MainActivity extends Activity {
         boolean active = state == State.RUNNING || state == State.PAUSED;
         reset.setEnabled(active);
         reset.setAlpha(active ? 1f : 0.4f);
+        handler.removeCallbacks(hideControls);
+        if (zenActive()) handler.postDelayed(hideControls, 1500);
+        else setControls(true);
+    }
+
+    // ---- zen mode ----
+
+    /** Zen mode applies only while a session runs, and never with a screen reader (hidden buttons can't be found). */
+    private boolean zenActive() {
+        AccessibilityManager am = getSystemService(AccessibilityManager.class);
+        return state == State.RUNNING && prefs.zen() && (am == null || !am.isTouchExplorationEnabled());
+    }
+
+    private void showControlsBriefly() {
+        if (!zenActive()) return;
+        setControls(true);
+        handler.removeCallbacks(hideControls);
+        handler.postDelayed(hideControls, 3000);
+    }
+
+    /** Fades the title bar and buttons; INVISIBLE, not GONE, so the square never moves. */
+    private void setControls(boolean show) {
+        for (View v : new View[]{top, buttons}) {
+            v.animate().cancel();
+            if (show) {
+                v.setVisibility(View.VISIBLE);
+                v.animate().alpha(1f).setDuration(200);
+            } else if (v.getVisibility() == View.VISIBLE) {
+                v.animate().alpha(0f).setDuration(600).withEndAction(() -> v.setVisibility(View.INVISIBLE));
+            }
+        }
     }
 
     // ---- the clock ----

@@ -118,6 +118,16 @@ public class SettingsActivity extends Activity {
         TextView bgNote = text("Ticks and cues continue when the screen turns off or you switch apps. "
                 + "Shows a notification while a session runs.", 13, BoxView.MUTED);
         col.addView(bgNote);
+        Switch zen = new Switch(this);
+        zen.setText("Zen mode");
+        zen.setTextColor(BoxView.TEXT);
+        zen.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        zen.setChecked(prefs.zen());
+        zen.setOnCheckedChangeListener((b, on) -> prefs.putZen(on));
+        zen.setPadding(0, dp(14), 0, dp(4));
+        col.addView(zen);
+        col.addView(text("During a session, shows only the square and the round. "
+                + "Tap the screen to bring back the buttons.", 13, BoxView.MUTED));
 
         heading(col, "Sound");
         segmented(col, "Every second", Prefs.SECOND,

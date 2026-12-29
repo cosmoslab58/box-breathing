@@ -62,6 +62,15 @@ final class Prefs {
         sp.edit().putBoolean("background", v).apply();
     }
 
+    /** Zen mode: during a session hide everything but the square and the round line. Off by default. */
+    boolean zen() {
+        return sp.getBoolean("zen", false);
+    }
+
+    void putZen(boolean v) {
+        sp.edit().putBoolean("zen", v).apply();
+    }
+
     static final String DISCLAIMER = "Box Breathing is a breathing timer for general relaxation. "
             + "It is not medical advice, diagnosis or treatment, and is no substitute for a doctor.\n\n"
             + "Holding your breath can cause dizziness, lightheadedness or fainting. Breathe gently, "
